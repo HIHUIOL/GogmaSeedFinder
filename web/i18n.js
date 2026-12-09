@@ -535,6 +535,30 @@ const ALL_TEXT = { ...OFFICIAL_TERMS, ...UI_TEXT };
 
 const localeIndex = (locale) => ({ en: 0, "zh-Hant": 1, "zh-Hans": 2 })[locale] ?? 1;
 
+// 首次访问的默认语言：简体中文。用户手动选择过就以选择为准。
+const DEFAULT_LOCALE = "zh-Hans";
+
+// 浏览器语言与界面语言明显不同时，跟随浏览器，避免日语/英语用户被强制切换。
+function preferredLocaleFromBrowser() {
+  let languages = [];
+  try {
+    languages = navigator.languages?.length ? [...navigator.languages] : [navigator.language];
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+  for (const tag of languages) {
+    if (typeof tag !== "string") continue;
+    const lower = tag.toLowerCase();
+    if (lower === "ja" || lower.startsWith("ja-")) return "ja";
+    if (lower === "en" || lower.startsWith("en-")) return "en";
+    if (lower.startsWith("zh")) {
+      // 台湾/香港用户使用繁体，其余中文用户使用简体。
+      return /-(hant|tw|hk|mo)\b/.test(lower) ? "zh-Hant" : "zh-Hans";
+    }
+  }
+  return DEFAULT_LOCALE;
+}
+
 export function getLocale() {
   try {
     const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
@@ -542,7 +566,11 @@ export function getLocale() {
   } catch {
     // Keep the site usable when storage is unavailable.
   }
-  return "ja";
+  try {
+    return preferredLocaleFromBrowser();
+  } catch {
+    return DEFAULT_LOCALE;
+  }
 }
 
 export function t(source) {

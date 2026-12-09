@@ -10,7 +10,7 @@ const japaneseLetters = /\p{Script=Hiragana}|\p{Script=Katakana}/u;
 const cjkText = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u;
 // 繁體專用字形；出現即代表遺漏了簡體轉換
 
-function translator(locale) {
+function translator(locale, { languages = null } = {}) {
   let observerCallback;
   class Element {
     childNodes = [];
@@ -18,6 +18,7 @@ function translator(locale) {
   }
   const context = vm.createContext({
     localStorage: { getItem: () => locale },
+    ...(languages ? { navigator: { languages, language: languages[0] } } : {}),
     document: { documentElement: {}, body: new Element(), querySelector: () => null },
     Node: { TEXT_NODE: 3 },
     Element,
@@ -143,4 +144,16 @@ test("nested weapon validation localizes the error while preserving a custom nam
   const validation = appSource.match(/^function requireTargetKeepCategories\(target\) \{[\s\S]*?^\}/m)[0];
   vm.runInContext(validation, context);
   assert.throws(() => context.requireTargetKeepCategories({}), { message: "日本語の武器: 弓不可設定銳利度／裝填系。" });
+});
+
+test("first visit defaults to Simplified Chinese", () => {
+  // 无存储时：中文与未知语言回退到简体，日语/英语沿用浏览器语言。
+  assert.equal(translator(null, { languages: ["zh-CN", "zh"] }).context.getLocale(), "zh-Hans");
+  assert.equal(translator(null, { languages: ["fr-FR"] }).context.getLocale(), "zh-Hans");
+  assert.equal(translator(null, { languages: ["ja-JP"] }).context.getLocale(), "ja");
+  assert.equal(translator(null, { languages: ["en-US"] }).context.getLocale(), "en");
+  assert.equal(translator(null, { languages: ["zh-TW"] }).context.getLocale(), "zh-Hant");
+  // 用户已有的选择必须优先于默认值。
+  assert.equal(translator("ja").context.getLocale(), "ja");
+  assert.equal(translator("zh-Hant").context.getLocale(), "zh-Hant");
 });
