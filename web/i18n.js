@@ -718,6 +718,32 @@ function translateNode(node) {
   for (const child of node.childNodes) translateNode(child);
 }
 
+// 部署新语言后，浏览器可能仍持有旧版 i18n.js（模块 URL 未带版本号）。
+// 旧版不认识 zh-Hans，会静默回退到日文。检测到这种状态时强制重新加载一次。
+const STALE_RELOAD_FLAG = "gogma-seed-finder-stale-reload";
+
+function recoverFromStaleBundle(locale) {
+  if (!SUPPORTED_LANGUAGES.includes("zh-Hans")) {
+    // 当前这份 i18n.js 本身就不含简体，说明是旧缓存。
+    try {
+      if (sessionStorage.getItem(STALE_RELOAD_FLAG)) return;
+      sessionStorage.setItem(STALE_RELOAD_FLAG, "1");
+    } catch {
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", Date.now().toString(36));
+    window.location.replace(url.toString());
+    return;
+  }
+  // 当前这份 i18n.js 已包含简体，说明缓存是新的，清掉标记避免误触发。
+  try {
+    sessionStorage.removeItem(STALE_RELOAD_FLAG);
+  } catch {
+    // Ignore storage failures; the guard is only an optimization.
+  }
+}
+
 function initializeLanguageSelector() {
   const selector = document.querySelector("#language-select");
   if (!selector) return;
@@ -736,6 +762,7 @@ function initializeLanguageSelector() {
 function initializeI18n() {
   const locale = getLocale();
   document.documentElement.lang = locale;
+  recoverFromStaleBundle(locale);
   initializeLanguageSelector();
   if (locale === "ja") return;
   translateNode(document.body);

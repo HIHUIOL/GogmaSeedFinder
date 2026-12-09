@@ -29,8 +29,27 @@ jobs:
       - name: Prepare versioned static web app
         shell: bash
         run: |
+          set -euo pipefail
           cp -R web _site
           sed -i "s/__BUILD_ID__/${GITHUB_SHA}/g" _site/index.html
+          # app.js 以相对路径 import 同目录模块（如 ./i18n.js）。这些内部 import
+          # 不经过 index.html 的 __BUILD_ID__ 替换，浏览器会沿用旧缓存，导致
+          # 部署后仍然执行上一版本的翻译表。给每个本地 ES module 的相对 import
+          # 追加版本号，使缓存随提交失效。
+          for f in _site/*.js; do
+            case "$f" in
+              *.test.mjs) continue ;;
+            esac
+            sed -i -E "s#(from[[:space:]]+\")(\./[^\"?]+\.js)(\")#\1\2?v=${GITHUB_SHA}\3#g" "$f"
+            sed -i -E "s#(from[[:space:]]+')\./([^'?]+\.js)(')#\1./\2?v=${GITHUB_SHA}\3#g" "$f"
+            sed -i -E "s#(import[[:space:]]*\(\")(\./[^\"?]+\.js)(\")#\1\2?v=${GITHUB_SHA}\3#g" "$f"
+          done
+          # Web Worker 以 URL 字符串加载，同样需要版本号。
+          grep -rl "search-worker" _site/*.js 2>/dev/null | while read -r f; do
+            sed -i -E "s#(\./search-worker\.js)(\"|')#\1?v=${GITHUB_SHA}\2#g" "$f"
+          done
+          echo "--- 版本化后的相对 import ---"
+          grep -rhoE "from \"\./[^\"]+\"" _site/*.js | sort -u || true
       - name: Upload static web app
         uses: actions/upload-pages-artifact@v4
         with:
