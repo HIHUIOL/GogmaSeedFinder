@@ -8,6 +8,7 @@ const htmlSource = readFileSync(new URL("./index.html", import.meta.url), "utf8"
 const i18nSource = readFileSync(new URL("./i18n.js", import.meta.url), "utf8");
 const japaneseLetters = /\p{Script=Hiragana}|\p{Script=Katakana}/u;
 const cjkText = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u;
+// 繁體專用字形；出現即代表遺漏了簡體轉換
 
 function translator(locale) {
   let observerCallback;
@@ -66,10 +67,12 @@ const internalFragments = new Set([
 function assertLocalized(t, source, locale) {
   const result = t(source);
   if (locale === "ja") assert.equal(result, source);
-  else assert.doesNotMatch(result, locale === "en" ? cjkText : japaneseLetters, source);
+  else if (locale === "zh-Hans") {
+    assert.doesNotMatch(result, japaneseLetters, source);
+  } else assert.doesNotMatch(result, locale === "en" ? cjkText : japaneseLetters, source);
 }
 
-for (const locale of ["ja", "en", "zh-Hant"]) {
+for (const locale of ["ja", "en", "zh-Hant", "zh-Hans"]) {
   test(`${locale}: static UI text and attributes have translations`, () => {
     const { t } = translator(locale);
     const withoutTemplates = appSource.replace(/`(?:[^`\\]|\\.)*`/g, "");
@@ -78,7 +81,7 @@ for (const locale of ["ja", "en", "zh-Hant"]) {
     const texts = [...html.matchAll(/>([^<>]+)</g)].map((match) => match[1].trim().replace(/\s+/g, " "));
     const attributes = [...html.matchAll(/(?:placeholder|aria-label|title)="([^"]+)"/g)].map((match) => match[1]);
     for (const source of new Set([...literals, ...texts, ...attributes])) {
-      if (!cjkText.test(source) || internalFragments.has(source) || ["日本語", "繁體中文"].includes(source)) continue;
+      if (!cjkText.test(source) || internalFragments.has(source) || ["日本語", "English", "繁體中文", "简体中文"].includes(source)) continue;
       assertLocalized(t, source, locale);
     }
   });
