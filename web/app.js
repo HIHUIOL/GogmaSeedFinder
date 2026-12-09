@@ -296,6 +296,8 @@ const bonusOperationReset = document.querySelector("#bonus-operation-reset");
 const bonusOperationKeep = document.querySelector("#bonus-operation-keep");
 const keepLayoutPanel = document.querySelector("#keep-layout-panel");
 const keepLayoutInputs = document.querySelector("#keep-layout-inputs");
+const keepLayoutSortSelect = document.querySelector("#keep-layout-sort");
+const keepLayoutSortNote = document.querySelector("#keep-layout-sort-note");
 const keepLayoutSource = document.querySelector("#keep-layout-source");
 const keepLayoutError = document.querySelector("#keep-layout-error");
 const detailPredictionSection = document.querySelector(".detail-prediction-section");
@@ -367,7 +369,12 @@ const persistedAppState = loadPersistedAppState();
 let saveState = persistedAppState.saveState;
 let comparisonTargets = persistedAppState.targets;
 // 詳細フィルター専用の対象武器リスト。比較タブの登録内容とは独立に保持する。
-let detailTargets = [];
+let detailTargets = persistedAppState.detailTargets;
+// 復元直後の一回だけ、保存済みの希望ボーナス条件を描画に使う。
+const restoredDetailFilters = persistedAppState.detailFilters;
+let detailFiltersRestored = false;
+// 並び順の設定を復元する。
+if (keepLayoutSortSelect) keepLayoutSortSelect.value = persistedAppState.keepLayoutSort;
 let bonusPrediction = persistedAppState.bonusPrediction;
 let artianBaseState = persistedAppState.artianBaseState;
 renderObservationRows(SAMPLE_OBSERVATIONS);
@@ -375,7 +382,9 @@ renderSkillObservationRows(Array.from({ length: 4 }, () => null));
 renderArtianObservationRows(Array.from({ length: 3 }, () => null));
 updateBonusPoolNote();
 updateCounterRangeSummary();
-renderPredictionFilters();
+renderPredictionFilters(restoredDetailFilters);
+// 保存済みの登録武器があれば、その一覧と共通条件を復元して描画する。
+if (detailTargets.length > 0) renderDetailTargets(restoredDetailFilters);
 renderArtianBaseFilters();
 updatePredictionPoolNote();
 
@@ -590,8 +599,14 @@ clearDetailTargetsButton.addEventListener("click", () => {
   detailTargets = [];
   hideDetailTargetError();
   renderDetailTargets();
+  persistAppState();
   void refreshPredictions();
 });
+keepLayoutSortSelect?.addEventListener("change", () => {
+  persistAppState();
+  renderKeepLayoutInputs();
+});
+
 detailTargetLabelInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();
@@ -612,6 +627,7 @@ predictionMatchesOnly.addEventListener("change", () => {
   renderPredictionTable();
 });
 predictionFilters.addEventListener("change", () => {
+  persistAppState();
   resetTablePage("prediction");
   renderPredictionTable();
 });
@@ -920,6 +936,8 @@ function loadPersistedAppState() {
             label: typeof target.label === "string" ? target.label.slice(0, 24) : "",
             keepCategories: normalizeKeepCategories(target.keepCategories),
             keepSource: typeof target.keepSource === "string" ? target.keepSource : null,
+            keepBaseCounter: Number.isSafeInteger(target.keepBaseCounter) ? target.keepBaseCounter : null,
+            keepTargetCounter: Number.isSafeInteger(target.keepTargetCounter) ? target.keepTargetCounter : null,
           }))
       : [];
     const bonusPrediction = {
@@ -952,13 +970,44 @@ function loadPersistedAppState() {
       counters,
       sources,
     };
-    return { saveState: normalizedState, targets, bonusPrediction, artianBaseState };
+    const detailTargets = Array.isArray(saved?.detailTargets)
+      ? saved.detailTargets
+        .filter((target) => target && typeof target === "object")
+        .slice(0, MAX_REGISTERED_TARGETS)
+        .map((target, index) => ({
+          id: typeof target.id === "string" && target.id ? target.id : `detail-legacy-${index}`,
+          weaponType: target.weaponType,
+          attributeForce: target.attributeForce,
+          label: typeof target.label === "string" ? target.label.slice(0, 24) : "",
+        }))
+        .filter((target) => Number.isSafeInteger(target.weaponType)
+          && Number.isSafeInteger(target.attributeForce))
+      : [];
+    const detailFilters = Array.isArray(saved?.detailFilters)
+      ? saved.detailFilters.slice(0, 5).map((value) =>
+          Number.isSafeInteger(value) ? value : null)
+      : [null, null, null, null, null];
+
+    return {
+      saveState: normalizedState,
+      targets,
+      bonusPrediction,
+      artianBaseState,
+      detailTargets,
+      detailFilters,
+      keepLayoutSort: ["manual", "counter-asc", "counter-desc", "name"].includes(saved?.keepLayoutSort)
+        ? saved.keepLayoutSort
+        : "manual",
+    };
   } catch {
     return {
       saveState: emptyState,
       targets: [],
       bonusPrediction: { mode: "reset" },
       artianBaseState: emptyArtianBaseState,
+      detailTargets: [],
+      detailFilters: [null, null, null, null, null],
+      keepLayoutSort: "manual",
     };
   }
 }
@@ -967,7 +1016,16 @@ function persistAppState() {
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ saveState, targets: comparisonTargets, bonusPrediction, artianBaseState }),
+      JSON.stringify({
+        saveState,
+        targets: comparisonTargets,
+        bonusPrediction,
+        artianBaseState,
+        // 詳細フィルターの登録武器と希望ボーナス条件
+        detailTargets,
+        detailFilters: snapshotPredictionFilters(),
+        keepLayoutSort: keepLayoutSortSelect?.value ?? "manual",
+      }),
     );
   } catch {
     // The app remains usable when storage is unavailable.
@@ -1077,6 +1135,131 @@ function renderBonusOperation() {
   updateComparisonStatus();
 }
 
+// 表示順だけを決める。comparisonTargets 自体の並び（保存される登録順）は変えない。
+function orderedKeepTargets() {
+  const mode = keepLayoutSortSelect?.value ?? "manual";
+  if (mode === "manual") return comparisonTargets;
+  const withIndex = comparisonTargets.map((target, index) => ({ target, index }));
+  const hasCounter = (target) => Number.isSafeInteger(target.keepTargetCounter);
+  const counterOf = (target) => (hasCounter(target) ? target.keepTargetCounter : Number.POSITIVE_INFINITY);
+
+  withIndex.sort((a, b) => {
+    const aHas = hasCounter(a.target);
+    const bHas = hasCounter(b.target);
+    if (mode === "counter-asc" || mode === "counter-desc") {
+      // 回数が未設定のものは常に末尾へ回す。
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (aHas && bHas) {
+        const diff = counterOf(a.target) - counterOf(b.target);
+        if (diff !== 0) return mode === "counter-asc" ? diff : -diff;
+      }
+      return a.index - b.index;
+    }
+    // 名前順
+    const nameA = comparisonTargetName(a.target).localeCompare(comparisonTargetName(b.target), "ja");
+    if (nameA !== 0) return nameA;
+    return a.index - b.index;
+  });
+  return withIndex.map((entry) => entry.target);
+}
+
+// 「復元 93」の前に置くボタン。押すとその値を復元加成カウンターへ採用する。
+function createAdoptCounterButton(target, value) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "keep-counter-adopt";
+  button.textContent = t("採用");
+  button.title = t(`この復元回数 ${value.toLocaleString("ja-JP")} を現在のカウンターに設定`);
+  button.setAttribute("aria-label", button.title);
+  button.addEventListener("click", () => {
+    if (!Number.isSafeInteger(value) || !isValidCounter(value)) return;
+    setStateFromBonus(saveState.baseSeed, value, "予測結果");
+    const message = `復元ボーナスカウンター ${value.toLocaleString("ja-JP")} を保存しました。`;
+    bonusStateMessage.textContent = t(message);
+    showSaveFeedback(message, []);
+  });
+  return button;
+}
+
+// カード見出しの「復元 N ・ 現在との差 +M」を組み立てる。
+function fillKeepCounterReadout(container, target) {
+  if (!Number.isSafeInteger(target.keepTargetCounter)) {
+    // 回数が無い場合はボタンも不要。
+    container.replaceChildren();
+    container.className = "";
+    container.textContent = target.keepSource
+      ? `${target.keepSource}から設定`
+      : "現在構成を入力";
+    container.dataset.counterValue = "";
+    return;
+  }
+
+  container.className = "keep-layout-counter";
+  const parts = [`${t("復元")} ${target.keepTargetCounter.toLocaleString("ja-JP")}`];
+  if (saveState.bonusCounter !== null) {
+    const delta = target.keepTargetCounter - saveState.bonusCounter;
+    parts.push(`${t("現在との差")} ${delta > 0 ? "+" : ""}${delta.toLocaleString("ja-JP")}`);
+  }
+  const textValue = parts.join(" ・ ");
+
+  // 既に同じ構成ならボタンを作り直さず、文字だけ差し替える（ちらつき防止）。
+  const existingButton = container.querySelector(".keep-counter-adopt");
+  const existingText = container.querySelector(".keep-counter-text");
+  if (existingButton && existingText
+    && container.dataset.counterValue === String(target.keepTargetCounter)) {
+    existingText.textContent = textValue;
+    return;
+  }
+  container.replaceChildren(
+    createAdoptCounterButton(target, target.keepTargetCounter),
+  );
+  const text = document.createElement("span");
+  text.className = "keep-counter-text";
+  text.textContent = textValue;
+  container.append(text);
+  container.dataset.counterValue = String(target.keepTargetCounter);
+}
+
+// 次に到達すべき目標：現在値からの差が 0 より大きく、その中で最小のもの。
+function nextKeepTargetId() {
+  if (saveState.bonusCounter === null) return null;
+  let best = null;
+  for (const target of comparisonTargets) {
+    const goal = target.keepTargetCounter;
+    if (!Number.isSafeInteger(goal)) continue;
+    const delta = goal - saveState.bonusCounter;
+    if (delta <= 0) continue;
+    if (best === null || delta < best.delta) best = { id: target.id, delta };
+  }
+  return best?.id ?? null;
+}
+
+// 復元カウンターだけが変わったときに、EX厳選カードの差と強調だけを更新する。
+// 5枠の選択欄は作り直さない（操作中のドロップダウンを壊さないため）。
+function refreshKeepCounterReadout() {
+  if (bonusPrediction.mode !== "keep") return;
+  if (comparisonTargets.length === 0) return;
+  updateKeepCounterReadouts();
+}
+
+// 既存カードの「復元/与当前差」表示だけを差し替える。
+function updateKeepCounterReadouts() {
+  const nextTargetId = nextKeepTargetId();
+  for (const card of keepLayoutInputs.querySelectorAll(".keep-layout-card")) {
+    const targetId = card.dataset.targetId ?? null;
+    const target = comparisonTargets.find((candidate) => candidate.id === targetId);
+    if (!target) continue;
+    const source = card.querySelector(".keep-layout-card-heading > span");
+    if (!source) continue;
+    const hasUnselected = !target.keepCategories || target.keepCategories.some((value) => value === null);
+    const problem = keepLayoutProblem(target);
+    if (hasUnselected || problem) continue;
+    fillKeepCounterReadout(source, target);
+    const isNext = target.id === nextTargetId;
+    card.classList.toggle("next-target", isNext);
+  }
+}
+
 function renderKeepLayoutInputs() {
   keepLayoutError.hidden = true;
   if (comparisonTargets.length === 0) {
@@ -1091,7 +1274,11 @@ function renderKeepLayoutInputs() {
 
   let readyCount = 0;
   let incompleteCount = 0;
-  const cards = comparisonTargets.map((target) => {
+
+  // 次に到達すべき目標：現在値からの差が 0 より大きく、その中で最小のもの。
+  const nextTargetId = nextKeepTargetId();
+
+  const cards = orderedKeepTargets().map((target) => {
     const card = document.createElement("section");
     const heading = document.createElement("div");
     const name = document.createElement("strong");
@@ -1101,7 +1288,13 @@ function renderKeepLayoutInputs() {
     const problem = keepLayoutProblem(target);
     const hasUnselectedSlot = categories.some((category) => category === null);
     target.keepCategories = categories;
-    card.className = `keep-layout-card${problem ? " incomplete" : ""}`;
+    const isNextTarget = target.id === nextTargetId && problem === null && !hasUnselectedSlot;
+    card.className = [
+      "keep-layout-card",
+      problem ? "incomplete" : "",
+      isNextTarget ? "next-target" : "",
+    ].filter(Boolean).join(" ");
+    card.dataset.targetId = target.id;
     heading.className = "keep-layout-card-heading";
     slots.className = "keep-layout-slots";
     name.textContent = comparisonTargetName(target);
@@ -1113,7 +1306,8 @@ function renderKeepLayoutInputs() {
       source.textContent = problem;
       source.className = "keep-layout-warning";
     } else {
-      source.textContent = target.keepSource ? `${target.keepSource}から設定` : "現在構成を入力";
+      // 「復元 93 ・ 現在との差 +1」＋採用ボタン
+      fillKeepCounterReadout(source, target);
     }
     heading.append(name, source);
 
@@ -1250,6 +1444,8 @@ function setStateFromBonus(baseSeed, bonusCounter, source, clearSkill = false) {
     skillSource: baseChanged || clearSkill ? null : saveState.skillSource,
   };
   renderSaveState();
+  // 復元回数が変わると「与当前差」と次に到達する目標も変わる。
+  refreshKeepCounterReadout();
 }
 
 function setStateFromSkill(baseSeed, skillCounter, source) {
@@ -1264,6 +1460,7 @@ function setStateFromSkill(baseSeed, skillCounter, source) {
     skillSource: source,
   };
   renderSaveState();
+  refreshKeepCounterReadout();
 }
 
 function readStateNumber(input, label, maximum) {
@@ -1997,7 +2194,9 @@ async function selectCandidate(candidate) {
   setActiveTab("bonus-future");
 }
 
-function renderPredictionFilters(values = []) {
+function renderPredictionFilters(values = null) {
+  // 引数省略時は現在の選択内容を引き継ぐ。EX厳選へ移動しても目標が消えない。
+  values ??= snapshotPredictionFilters();
   const weaponType = Number(predictionWeaponSelect.value);
   const attributeForce = Number(predictionAttributeSelect.value);
   const ignoreTier = predictionIgnoreTier.checked;
@@ -2175,11 +2374,22 @@ function bonusCategoryId(bonusId) {
 
 async function beginKeepOptimization(target, bonusIds, completedRolls) {
   if (saveState.baseSeed === null || saveState.bonusCounter === null) return;
+  // 同じ武器種・属性でも表示名が違えば別の武器。まず名前で一致を探す。
+  const requestedLabel = typeof target.label === "string" ? target.label.trim() : "";
   let profile = target.id
     ? comparisonTargets.find((candidate) => candidate.id === target.id)
-    : comparisonTargets.find(
-        (candidate) => comparisonCombinationKey(candidate) === comparisonCombinationKey(target),
-      );
+    : null;
+  if (!profile && requestedLabel) {
+    profile = comparisonTargets.find(
+      (candidate) => (candidate.label ?? "").trim() === requestedLabel,
+    );
+  }
+  if (!profile && !requestedLabel) {
+    // 名前未指定のときだけ、武器種・属性の一致で拾う。
+    profile = comparisonTargets.find(
+      (candidate) => comparisonCombinationKey(candidate) === comparisonCombinationKey(target),
+    );
+  }
   if (!profile) {
     if (comparisonTargets.length >= MAX_REGISTERED_TARGETS) {
       showComparisonError(`EX厳選へ引き継ぐには、登録武器を${MAX_REGISTERED_TARGETS}件未満にしてください。`);
@@ -2196,6 +2406,9 @@ async function beginKeepOptimization(target, bonusIds, completedRolls) {
   }
   profile.keepCategories = Array.from(bonusIds, bonusCategoryId);
   profile.keepSource = `${completedRolls}回先のリセット結果`;
+  // 採用時点の復元ボーナスカウンターと、その結果を採用した後の値。
+  profile.keepBaseCounter = saveState.bonusCounter;
+  profile.keepTargetCounter = saveState.bonusCounter + completedRolls;
   const profileName = comparisonTargetName(profile);
   const composition = profile.keepCategories
     .map((category) => keepCategoryName(profile, category))
@@ -2216,7 +2429,8 @@ async function beginKeepOptimization(target, bonusIds, completedRolls) {
   predictionOrigin.textContent = "0";
   renderComparisonTargets();
   renderBonusOperation();
-  renderPredictionFilters();
+  // 登録武器と条件を保持したまま再描画する（EX厳選へ移っても目標が消えない）。
+  renderDetailFilterInputs();
   updatePredictionPoolNote();
   const counterMessage = `復元ボーナスカウンター ${nextCounter.toLocaleString("ja-JP")} を保存しました。`;
   const compositionMessage = `${profileName}の武器構成「${composition}」をEX厳選用に保存しました。`;
@@ -2293,7 +2507,7 @@ function hideDetailTargetError() {
   detailTargetError.textContent = "";
 }
 
-function renderDetailTargets() {
+function renderDetailTargets(values = null) {
   if (!detailTargetList) return;
   detailTargetCapacity.textContent = t(`${detailTargets.length}件`);
   detailTargetList.replaceChildren(
@@ -2310,7 +2524,7 @@ function renderDetailTargets() {
       remove.addEventListener("click", () => {
         detailTargets = detailTargets.filter((candidate) => candidate.id !== target.id);
         renderDetailTargets();
-        renderPredictionFiltersForTargets();
+        persistAppState();
         void refreshPredictions();
       });
       chip.append(name, remove);
@@ -2318,7 +2532,7 @@ function renderDetailTargets() {
     }),
   );
   clearDetailTargetsButton.disabled = detailTargets.length === 0;
-  renderPredictionFiltersForTargets();
+  renderPredictionFiltersForTargets(values);
 }
 
 function addDetailTarget() {
@@ -2347,6 +2561,7 @@ function addDetailTarget() {
   detailTargets.push({ ...target, id: `detail-${createTargetId()}` });
   detailTargetLabelInput.value = "";
   renderDetailTargets();
+  persistAppState();
   void refreshPredictions();
 }
 
@@ -2377,11 +2592,11 @@ function sharedDetailBonuses() {
   return shared ?? [];
 }
 
-function renderPredictionFiltersForTargets() {
+function renderPredictionFiltersForTargets(values = null) {
   if (!predictionFilters) return;
   const ignoreTier = predictionIgnoreTier.checked;
   const bonuses = sharedDetailBonuses();
-  const stored = snapshotPredictionFilters();
+  const stored = values ?? snapshotPredictionFilters();
 
   predictionFilterDescriptionText.textContent = ignoreTier
     ? "登録した全武器に共通の希望系統構成を順不同で探します。例：攻撃×4＋斬れ味×1"
@@ -2425,6 +2640,12 @@ function renderPredictionFiltersForTargets() {
   note.hidden = detailTargets.length <= 1;
 
   predictionFilters.replaceChildren(row, note);
+}
+
+// 詳細フィルターの条件 UI を、登録武器の有無に応じて描き分ける共通入口。
+function renderDetailFilterInputs() {
+  if (detailTargets.length > 0) renderPredictionFiltersForTargets();
+  else renderPredictionFilters();
 }
 
 function renderDetailHeaderRow(targets) {
@@ -3200,19 +3421,43 @@ async function refreshComparisonPredictions() {
   }
 }
 
+// 同一系統は最大2枠までしかEXにならない。5枠すべてがEXで、
+// かつ同じ系統のEXが2枠を超えていない行を「極限」とみなす。
+function bonusRollIsMaxed(bonusIds) {
+  const perCategory = new Map();
+  for (const bonusId of bonusIds) {
+    if (!EX_BONUS_IDS.has(bonusId)) return false;
+    const category = bonusCategoryId(bonusId);
+    const used = (perCategory.get(category) ?? 0) + 1;
+    if (used > 2) return false;
+    perCategory.set(category, used);
+  }
+  return true;
+}
+
 function comparisonPredictionVisibility() {
   if (comparisonRollSets.length === 0) {
-    return { count: 0, minimumExCount: Number(bonusExFilterCountSelect.value), visibleIndices: [] };
+    const emptyRaw = bonusExFilterCountSelect.value;
+    return {
+      count: 0,
+      minimumExCount: emptyRaw === "max" ? 5 : Number(emptyRaw),
+      isMaxMode: emptyRaw === "max",
+      visibleIndices: [],
+    };
   }
 
   const count = bonusRollCount(comparisonRollSets[0]);
-  const minimumExCount = Number(bonusExFilterCountSelect.value);
+  const rawValue = bonusExFilterCountSelect.value;
+  const isMaxMode = rawValue === "max";
+  const minimumExCount = isMaxMode ? 5 : Number(rawValue);
   const rowMeetsExThreshold = (index) => comparisonRollSets.some((target) =>
-    bonusRollExCount(target, index) >= minimumExCount
+    isMaxMode
+      ? bonusRollIsMaxed(bonusRollAt(target, index))
+      : bonusRollExCount(target, index) >= minimumExCount
   );
   const visibleIndices = Array.from({ length: count }, (_, index) => index)
     .filter((index) => !bonusExFilterEnabled.checked || rowMeetsExThreshold(index));
-  return { count, minimumExCount, visibleIndices };
+  return { count, minimumExCount, isMaxMode, visibleIndices };
 }
 
 function renderComparisonTable() {
@@ -3243,7 +3488,7 @@ function renderComparisonTable() {
     )),
   );
 
-  const { count, minimumExCount, visibleIndices } = comparisonPredictionVisibility();
+  const { count, minimumExCount, isMaxMode, visibleIndices } = comparisonPredictionVisibility();
   const pageIndices = tablePage(visibleIndices, "comparison");
   comparisonRows.replaceChildren(
     ...pageIndices.map((index) => createComparisonRow(index)),
@@ -3253,7 +3498,9 @@ function renderComparisonTable() {
     const cell = document.createElement("td");
     cell.colSpan = 2 + comparisonRollSets.length;
     cell.className = "prediction-empty";
-    cell.textContent = `EXが${minimumExCount}個以上の結果は表示範囲内にありません。表示回数を増やすか最低EX数を下げてください。`;
+    cell.textContent = isMaxMode
+      ? "極限（5枠すべてEX／同一系統は最大2枠）の結果は表示範囲内にありません。表示回数を増やしてください。"
+      : `EXが${minimumExCount}個以上の結果は表示範囲内にありません。表示回数を増やすか最低EX数を下げてください。`;
     row.append(cell);
     comparisonRows.replaceChildren(row);
     clearTablePager("comparison");
@@ -3265,9 +3512,11 @@ function renderComparisonTable() {
     : `検索範囲内の${visibleIndices.length.toLocaleString("ja-JP")}行をCSVへ出力します。`;
   const unit = bonusPrediction.mode === "keep" ? "武器" : "条件";
   const prefix = bonusPrediction.mode === "keep" ? "EX厳選・" : "";
-  const filterStatus = bonusExFilterEnabled.checked
-    ? `・EX${minimumExCount}個以上 ${visibleIndices.length.toLocaleString("ja-JP")}行`
-    : "";
+  const filterStatus = !bonusExFilterEnabled.checked
+    ? ""
+    : isMaxMode
+      ? `・極限 ${visibleIndices.length.toLocaleString("ja-JP")}行`
+      : `・EX${minimumExCount}個以上 ${visibleIndices.length.toLocaleString("ja-JP")}行`;
   comparisonStatus.textContent = `${prefix}${comparisonRollSets.length.toLocaleString("ja-JP")}${unit} × ${count.toLocaleString("ja-JP")}回${filterStatus}`;
   comparisonStatus.className = "status-pill complete";
 }

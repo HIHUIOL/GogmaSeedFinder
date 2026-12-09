@@ -3426,3 +3426,91 @@ button:disabled {
   margin: 2px 0 0;
   flex: 0 0 auto;
 }
+
+/* 復元回数と現在値との差。次に到達する目標は強調する。 */
+.keep-layout-counter {
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.keep-layout-card.next-target {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgb(214 179 92 / 35%), 0 0 18px rgb(214 179 92 / 12%);
+}
+
+.keep-layout-card.next-target .keep-layout-counter {
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+
+.keep-layout-card.next-target .keep-layout-card-heading strong::after {
+  content: " ★";
+  color: var(--gold-bright);
+}
+
+/* EX厳選カードの「採用」ボタン：復元回数の左に置く */
+.keep-layout-counter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.keep-counter-adopt {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid #6f6a52;
+  border-radius: 999px;
+  background: #181914;
+  color: var(--gold-bright);
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.keep-counter-adopt:hover {
+  border-color: var(--gold-bright);
+  background: rgb(214 179 92 / 14%);
+}
+
+.keep-counter-text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* EX厳選カードの並び順セレクタ */
+.keep-layout-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+
+.keep-layout-sort label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.keep-layout-sort label > span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.keep-layout-sort select {
+  padding: 6px 10px;
+  border: 1px solid #4b4e43;
+  border-radius: 8px;
+  background: #14150f;
+  color: #e8e3d4;
+  font-size: 0.78rem;
+}
+
+.keep-layout-sort-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}

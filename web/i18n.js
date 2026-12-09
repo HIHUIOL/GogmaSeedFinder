@@ -90,6 +90,16 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "極限": ["Max", "極限", "极限"],
+  "極限（5枠すべてEX／同一系統は最大2枠）の結果は表示範囲内にありません。表示回数を増やしてください。": ["No Max result (all five slots EX, at most two EX per category) in the displayed range. Increase the number of rolls.", "顯示範圍內沒有極限（5格全部EX／同一系統最多2格）的結果。請增加顯示次數。", "显示范围内没有极限（5格全部EX／同一系统最多2格）的结果。请增加显示次数。"],
+  "並び順": ["Sort order", "排列順序", "排列顺序"],
+  "登録順": ["Registration order", "登錄順序", "登记顺序"],
+  "復元が近い順": ["Nearest bonus count", "復原次數由近到遠", "复原次数由近到远"],
+  "復元が遠い順": ["Farthest bonus count", "復原次數由遠到近", "复原次数由远到近"],
+  "名前順": ["Name", "名稱", "名称"],
+  "採用": ["Set", "採用", "采用"],
+  "現在との差": ["Δ vs. current", "與目前的差", "与当前差"],
+  "次に到達する目標": ["Next target", "下一個目標", "下一个目标"],
   "復元ボーナス5枠": ["5 Reinforcement Bonus slots", "復原加成5格", "复原加成5格"],
   "この条件を登録した全武器に共通で適用します。": ["This condition applies to every registered weapon.", "此條件會套用至所有已登錄武器。", "此条件会应用到所有已登记武器。"],
   "登録した全武器に共通の希望系統構成を順不同で探します。例：攻撃×4＋斬れ味×1": ["Find a shared desired bonus composition for all registered weapons, in any order. Example: Attack ×4 + Sharpness ×1", "為所有已登錄武器，以順序不限的方式尋找共通的目標系統組合。例：攻擊×4＋銳利度×1", "为所有已登记武器，以顺序不限的方式寻找共用的目标系统组合。例：攻击×4＋锋利度×1"],
@@ -655,6 +665,14 @@ function translateTemplate(source, locale, fallback = source) {
       : hs ? `${prefix}${match[2]}${unit} × ${match[4]}次${filter}` : `${prefix}${match[2]}${unit} × ${match[4]}次${filter}`;
   }
   if ((match = source.match(/^EXが(\d+)個以上の結果は表示範囲内にありません。表示回数を増やすか最低EX数を下げてください。$/))) return en ? `No results in the displayed range have at least ${match[1]} EX bonuses. Increase the number of rolls or lower the minimum EX count.` : locale === "zh-Hans" ? `显示范围内没有至少${match[1]}个EX的结果。请增加显示次数或降低最低EX数量。` : `顯示範圍內沒有至少${match[1]}個EX的結果。請增加顯示次數或降低最低EX數量。`;
+  if ((match = source.match(/^この復元回数 ([\d,]+) を現在のカウンターに設定$/))) {
+    return en
+      ? `Set Reinforcement ${match[1]} as the current counter`
+      : locale === "zh-Hans" ? `将复原次数 ${match[1]} 设为当前计数器` : `將復原次數 ${match[1]} 設為目前計數器`;
+  }
+  if ((match = source.match(/^・極限 ([\d,]+)行$/))) {
+    return en ? ` · Max ${match[1]} rows` : locale === "zh-Hans" ? `・极限 ${match[1]}行` : `・極限 ${match[1]}行`;
+  }
   if ((match = source.match(/^([\d,]+)件$/))) return en ? `${match[1]} targets` : locale === "zh-Hans" ? `${match[1]} 个` : `${match[1]}個`;
   if ((match = source.match(/^([\d,]+)\/([\d,]+)件$/))) return en ? `${match[1]}/${match[2]} targets` : `${match[1]}/${match[2]}个目标`;
   if ((match = source.match(/^([\d,]+)件・基準seedと復元カウンター待ち$/))) return en ? `${match[1]} targets · waiting for base seed and Bonus Counter` : `${match[1]}个目标・等待基准seed与复原计数器`;
