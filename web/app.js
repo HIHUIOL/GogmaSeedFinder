@@ -197,6 +197,13 @@ const predictionPager = document.querySelector("#prediction-pager");
 const predictionPagePrev = document.querySelector("#prediction-page-prev");
 const predictionPageNext = document.querySelector("#prediction-page-next");
 const predictionPageStatus = document.querySelector("#prediction-page-status");
+const predictionHeaderRow = document.querySelector("#prediction-header-row");
+const detailTargetLabelInput = document.querySelector("#detail-target-label");
+const detailTargetCapacity = document.querySelector("#detail-target-capacity");
+const detailTargetList = document.querySelector("#detail-target-list");
+const detailTargetError = document.querySelector("#detail-target-error");
+const addDetailTargetButton = document.querySelector("#add-detail-target");
+const clearDetailTargetsButton = document.querySelector("#clear-detail-targets");
 const comparisonStatus = document.querySelector("#comparison-status");
 const comparisonWeaponSelect = document.querySelector("#comparison-weapon-type");
 const comparisonAttributeSelect = document.querySelector("#comparison-attribute-force");
@@ -359,6 +366,8 @@ renderSkillFilterSeriesOptions(new Set([11]));
 const persistedAppState = loadPersistedAppState();
 let saveState = persistedAppState.saveState;
 let comparisonTargets = persistedAppState.targets;
+// 詳細フィルター専用の対象武器リスト。比較タブの登録内容とは独立に保持する。
+let detailTargets = [];
 let bonusPrediction = persistedAppState.bonusPrediction;
 let artianBaseState = persistedAppState.artianBaseState;
 renderObservationRows(SAMPLE_OBSERVATIONS);
@@ -380,6 +389,7 @@ let cancelled = false;
 let lastSearchConfig = null;
 let selectedCandidate = null;
 let predictionRolls = [];
+let detailRollSets = [];
 let predictionWasmReady = null;
 let predictionRequestId = 0;
 let comparisonRollSets = [];
@@ -563,18 +573,31 @@ openArtianCounterSearchButtons.forEach((button) => {
 
 predictionWeaponSelect.addEventListener("change", () => {
   const currentFilters = snapshotPredictionFilters();
-  renderPredictionFilters(currentFilters);
+  if (detailTargets.length === 0) renderPredictionFilters(currentFilters);
   updatePredictionPoolNote();
   void refreshPredictions();
 });
 
 predictionAttributeSelect.addEventListener("change", () => {
   const currentFilters = snapshotPredictionFilters();
-  renderPredictionFilters(currentFilters);
+  if (detailTargets.length === 0) renderPredictionFilters(currentFilters);
   updatePredictionPoolNote();
   void refreshPredictions();
 });
 predictionCountInput.addEventListener("change", () => void refreshPredictions());
+addDetailTargetButton.addEventListener("click", () => addDetailTarget());
+clearDetailTargetsButton.addEventListener("click", () => {
+  detailTargets = [];
+  hideDetailTargetError();
+  renderDetailTargets();
+  void refreshPredictions();
+});
+detailTargetLabelInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    addDetailTarget();
+  }
+});
 predictionIgnoreTier.addEventListener("change", () => {
   const currentFilters = snapshotPredictionFilters();
   const nextFilters = predictionIgnoreTier.checked
@@ -2020,7 +2043,13 @@ function renderPredictionFilters(values = []) {
 }
 
 function snapshotPredictionFilters() {
-  return [...predictionFilters.querySelectorAll("select")].map((select) =>
+  // 希望ボーナス条件は常に1組。共用表示では note 側に select が無いので、
+  // グリッドが無い場合はコンテナ直下の最初の5件だけを読む。
+  const scope = predictionFilters.querySelector(".prediction-filter-grid");
+  const selects = scope
+    ? [...scope.querySelectorAll("select")]
+    : [...predictionFilters.querySelectorAll(":scope > label > select")];
+  return selects.slice(0, 5).map((select) =>
     select.value === "" ? null : Number(select.value),
   );
 }
@@ -2029,6 +2058,7 @@ async function refreshPredictions() {
   if (!selectedCandidate || !lastSearchConfig) return;
   if (bonusPrediction.mode === "keep") {
     predictionRolls = [];
+    detailRollSets = [];
     predictionRows.replaceChildren();
     clearTablePager("prediction");
     predictionStatus.textContent = "「ボーナスを同じ構成で再復元」の未来は武器一覧で比較します";
@@ -2043,34 +2073,42 @@ async function refreshPredictions() {
 
   try {
     const predictionCount = readPredictionCount();
-    const weaponType = Number(predictionWeaponSelect.value);
-    const attributeForce = Number(predictionAttributeSelect.value);
+    const targets = activeDetailTargets();
     const matchesSearchWeapon =
       bonusPrediction.mode === "reset" &&
-      weaponType === lastSearchConfig.weaponType &&
-      attributeForce === lastSearchConfig.attributeForce;
+      targets.length === 1 &&
+      targets[0].weaponType === lastSearchConfig.weaponType &&
+      targets[0].attributeForce === lastSearchConfig.attributeForce;
     const observationCount = lastSearchConfig.observations.length / 5;
     const generatedCount = matchesSearchWeapon
       ? Math.max(predictionCount, observationCount)
       : predictionCount;
 
     await ensurePredictionWasm();
-    const detailTarget = { weaponType, attributeForce, label: "" };
-    const flattened = predictBonusRollsForTarget(detailTarget, generatedCount);
+
+    const nextRollSets = [];
+    for (let index = 0; index < targets.length; index += 1) {
+      if (requestId !== predictionRequestId) return;
+      const target = targets[index];
+      const flattened = predictBonusRollsForTarget(target, generatedCount);
+      if (matchesSearchWeapon && target === targets[0]
+        && !flattenedPrefixMatches(flattened, lastSearchConfig.observations)) {
+        throw new Error(
+          "観測結果と予測の先頭が一致しません。武器種・属性・候補を確認してください。",
+        );
+      }
+      nextRollSets.push({ ...target, rolls: flattened });
+      if (targets.length > 8 && (index + 1) % 8 === 0 && index + 1 < targets.length) {
+        predictionStatus.textContent = `${t("未来を計算中")} ${index + 1}/${targets.length}`;
+        await yieldToMainThread();
+      }
+    }
     if (requestId !== predictionRequestId) return;
 
-    if (
-      matchesSearchWeapon &&
-      !flattenedPrefixMatches(flattened, lastSearchConfig.observations)
-    ) {
-      throw new Error(
-        "観測結果と予測の先頭が一致しません。武器種・属性・候補を確認してください。",
-      );
-    }
-
+    detailRollSets = nextRollSets;
     predictionRolls = Array.from({ length: predictionCount }, (_, index) => ({
       index,
-      bonusIds: Array.from(flattened.slice(index * 5, index * 5 + 5)),
+      bonusIds: Array.from(nextRollSets[0].rolls.slice(index * 5, index * 5 + 5)),
       observed: matchesSearchWeapon && index < observationCount,
     }));
     resetTablePage("prediction");
@@ -2078,12 +2116,24 @@ async function refreshPredictions() {
   } catch (error) {
     if (requestId !== predictionRequestId) return;
     predictionRolls = [];
+    detailRollSets = [];
     predictionRows.replaceChildren();
     clearTablePager("prediction");
-    predictionStatus.textContent = "予測エラー";
-    predictionStatus.className = "status-pill";
     showPredictionError(error instanceof Error ? error.message : String(error));
+    predictionStatus.textContent = "計算できませんでした";
+    predictionStatus.className = "status-pill error";
   }
+}
+
+// 詳細フィルターで使う対象武器。登録が無ければ上の武器種・属性を単体対象として扱う。
+function activeDetailTargets() {
+  if (detailTargets.length > 0) return detailTargets;
+  return [{
+    id: "detail-current",
+    weaponType: Number(predictionWeaponSelect.value),
+    attributeForce: Number(predictionAttributeSelect.value),
+    label: "",
+  }];
 }
 
 function readPredictionCount() {
@@ -2226,27 +2276,260 @@ function tablePage(items, key) {
   return items.slice(start, end);
 }
 
+function detailTargetName(target) {
+  if (target.label) return target.label;
+  const weapon = optionName(WEAPON_TYPES, target.weaponType);
+  const attributeName = optionName(ATTRIBUTES, target.attributeForce);
+  return localizedTargetName(weapon, attributeName);
+}
+
+function showDetailTargetError(message) {
+  detailTargetError.textContent = t(message);
+  detailTargetError.hidden = false;
+}
+
+function hideDetailTargetError() {
+  detailTargetError.hidden = true;
+  detailTargetError.textContent = "";
+}
+
+function renderDetailTargets() {
+  if (!detailTargetList) return;
+  detailTargetCapacity.textContent = t(`${detailTargets.length}件`);
+  detailTargetList.replaceChildren(
+    ...detailTargets.map((target) => {
+      const chip = document.createElement("span");
+      chip.className = "comparison-target";
+      const name = document.createElement("strong");
+      name.textContent = detailTargetName(target);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "target-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", t(`${detailTargetName(target)}を比較対象から削除`));
+      remove.addEventListener("click", () => {
+        detailTargets = detailTargets.filter((candidate) => candidate.id !== target.id);
+        renderDetailTargets();
+        renderPredictionFiltersForTargets();
+        void refreshPredictions();
+      });
+      chip.append(name, remove);
+      return chip;
+    }),
+  );
+  clearDetailTargetsButton.disabled = detailTargets.length === 0;
+  renderPredictionFiltersForTargets();
+}
+
+function addDetailTarget() {
+  hideDetailTargetError();
+  const target = {
+    weaponType: Number(predictionWeaponSelect.value),
+    attributeForce: Number(predictionAttributeSelect.value),
+    label: detailTargetLabelInput.value.trim(),
+  };
+  if (detailTargets.some((existing) =>
+    existing.weaponType === target.weaponType
+    && existing.attributeForce === target.attributeForce
+    && (existing.label || "") === (target.label || "")
+  )) {
+    showDetailTargetError("この武器種・属性は登録済みです。");
+    return;
+  }
+  if (target.label && detailTargets.some((existing) => existing.label === target.label)) {
+    showDetailTargetError("同じ表示名が登録済みです。別の名前を入力してください。");
+    return;
+  }
+  if (detailTargets.length >= MAX_REGISTERED_TARGETS) {
+    showDetailTargetError(`予測対象は最大${MAX_REGISTERED_TARGETS}件です。不要な武器を削除してください。`);
+    return;
+  }
+  detailTargets.push({ ...target, id: `detail-${createTargetId()}` });
+  detailTargetLabelInput.value = "";
+  renderDetailTargets();
+  void refreshPredictions();
+}
+
+// 複数武器でも「希望ボーナス」条件は共通の1組だけを使う。
+// 系統名は武器種によって候補が異なるため、共通条件として選べるのは
+// 登録した全武器に存在する系統に限定する。
+function sharedDetailBonuses() {
+  const ignoreTier = predictionIgnoreTier.checked;
+  const targets = detailTargets.length > 0 ? detailTargets : [{
+    weaponType: Number(predictionWeaponSelect.value),
+    attributeForce: Number(predictionAttributeSelect.value),
+  }];
+  let shared = null;
+  for (const target of targets) {
+    const list = ignoreTier
+      ? keepCategoriesForWeapon(target.weaponType, target.attributeForce).map(([id, name]) => [
+          id,
+          name === "装填数" ? "装填" : name,
+        ])
+      : gogmaBonusesForWeapon(target.weaponType, target.attributeForce);
+    if (shared === null) {
+      shared = list;
+      continue;
+    }
+    const ids = new Set(list.map(([id]) => id));
+    shared = shared.filter(([id]) => ids.has(id));
+  }
+  return shared ?? [];
+}
+
+function renderPredictionFiltersForTargets() {
+  if (!predictionFilters) return;
+  const ignoreTier = predictionIgnoreTier.checked;
+  const bonuses = sharedDetailBonuses();
+  const stored = snapshotPredictionFilters();
+
+  predictionFilterDescriptionText.textContent = ignoreTier
+    ? "登録した全武器に共通の希望系統構成を順不同で探します。例：攻撃×4＋斬れ味×1"
+    : "Ⅱ・Ⅲ・EXまで含めて、登録した全武器に共通の欲しいボーナスを順不同で指定します。";
+  predictionFilterArtianHint.hidden = !ignoreTier || detailTargets.length === 0;
+
+  // 外側 #prediction-filters 自体が .prediction-filter-grid なので、
+  // ここで再度グリッドを作ると入れ子になり各欄が 1/5 幅へ潰れる。
+  // 5 つの label を直接並べ、note だけグリッドの外へ出す。
+  const row = document.createDocumentFragment();
+  for (let index = 0; index < 5; index += 1) {
+    const label = document.createElement("label");
+    const text = document.createElement("span");
+    const select = document.createElement("select");
+    const placeholder = document.createElement("option");
+    const selectedId = stored[index] ?? null;
+    const available = bonuses.some(([id]) => id === selectedId);
+
+    text.textContent = `希望 ${index + 1}`;
+    placeholder.value = "";
+    placeholder.textContent = "指定なし";
+    placeholder.selected = selectedId === null || !available;
+    select.append(placeholder);
+
+    for (const [id, name] of bonuses) {
+      const option = document.createElement("option");
+      option.value = String(id);
+      option.textContent = name;
+      option.selected = selectedId === id;
+      select.append(option);
+    }
+    label.append(text, select);
+    row.append(label);
+  }
+
+  const note = document.createElement("p");
+  note.className = "detail-filter-shared-note";
+  note.textContent = detailTargets.length > 1
+    ? t("この条件を登録した全武器に共通で適用します。")
+    : "";
+  note.hidden = detailTargets.length <= 1;
+
+  predictionFilters.replaceChildren(row, note);
+}
+
+function renderDetailHeaderRow(targets) {
+  if (!predictionHeaderRow) return;
+  if (targets.length <= 1) {
+    // 単体表では5枠を1セルにまとめるため、見出しも3列に揃える。
+    predictionHeaderRow.replaceChildren(...["何回先", "保存後の状態", "復元ボーナス5枠"]
+      .map((label) => {
+        const th = document.createElement("th");
+        th.textContent = label;
+        return th;
+      }));
+    return;
+  }
+  const offset = document.createElement("th");
+  offset.scope = "col";
+  offset.textContent = "何回先";
+  const state = document.createElement("th");
+  state.scope = "col";
+  state.textContent = "保存後の状態";
+  const headers = [offset, state];
+  for (const target of targets) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.colSpan = 5;
+    th.textContent = detailTargetName(target);
+    headers.push(th);
+  }
+  predictionHeaderRow.replaceChildren(...headers);
+}
+
 function renderPredictionTable() {
   if (!selectedCandidate) return;
 
-  const requirements = snapshotPredictionFilters().filter((value) => value !== null);
-  const matchedRolls = predictionRolls.filter((roll) =>
-    rollContainsRequirements(roll.bonusIds, requirements),
-  );
-  const visibleRolls =
-    requirements.length > 0 && predictionMatchesOnly.checked ? matchedRolls : predictionRolls;
+  const targets = activeDetailTargets();
+  const multi = detailTargets.length > 1;
+  renderDetailHeaderRow(targets);
 
-  if (requirements.length === 0) {
-    predictionStatus.textContent = `${predictionRolls.length.toLocaleString("ja-JP")}回を表示`;
-  } else {
-    predictionStatus.textContent = `${predictionRolls.length.toLocaleString("ja-JP")}回中 ${matchedRolls.length.toLocaleString("ja-JP")}回一致`;
+  // 每個武器使用自己的篩選條件；多武器時 requirement 依據武器索引取。
+  // 全武器で同じ1組の条件を使う。
+  const sharedRequirements = snapshotPredictionFilters().filter((value) => value !== null);
+  const requirementSets = targets.map(() => sharedRequirements);
+
+  if (!multi) {
+    const requirements = requirementSets[0] ?? [];
+    const matchedRolls = predictionRolls.filter((roll) =>
+      rollContainsRequirements(roll.bonusIds, requirements),
+    );
+    const visibleRolls =
+      requirements.length > 0 && predictionMatchesOnly.checked ? matchedRolls : predictionRolls;
+
+    if (requirements.length === 0) {
+      predictionStatus.textContent = `${predictionRolls.length.toLocaleString("ja-JP")}回を表示`;
+    } else {
+      predictionStatus.textContent = `${predictionRolls.length.toLocaleString("ja-JP")}回中 ${matchedRolls.length.toLocaleString("ja-JP")}回一致`;
+    }
+    predictionStatus.className = "status-pill complete";
+
+    if (visibleRolls.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 7;
+      cell.className = "prediction-empty";
+      cell.textContent = "指定した構成は表示範囲内にありません。表示回数を増やしてください。";
+      row.append(cell);
+      predictionRows.replaceChildren(row);
+      clearTablePager("prediction");
+      return;
+    }
+
+    predictionRows.replaceChildren(
+      ...tablePage(visibleRolls, "prediction").map((roll) => createPredictionRow(roll, requirements)),
+    );
+    return;
   }
+
+  renderMultiTargetPredictionTable(requirementSets);
+}
+
+// 複数武器：1行=1回先、1武器=5枠。各武器の条件を満たしたかを強調表示する。
+function renderMultiTargetPredictionTable(requirementSets) {
+  const count = Math.min(...detailRollSets.map((set) => Math.floor(set.rolls.length / 5)));
+  const rowMatches = (rowIndex) => detailRollSets.map((set, targetIndex) => {
+    const bonusIds = Array.from(set.rolls.slice(rowIndex * 5, rowIndex * 5 + 5));
+    const requirements = requirementSets[targetIndex] ?? [];
+    return requirements.length > 0 && rollContainsRequirements(bonusIds, requirements);
+  });
+
+  const hasAnyRequirement = requirementSets.some((requirements) => requirements.length > 0);
+  const visibleIndices = Array.from({ length: count }, (_, index) => index).filter((index) => {
+    if (!hasAnyRequirement || !predictionMatchesOnly.checked) return true;
+    return rowMatches(index).some(Boolean);
+  });
+
+  const matchCount = Array.from({ length: count }, (_, index) => index)
+    .filter((index) => rowMatches(index).some(Boolean)).length;
+  predictionStatus.textContent = hasAnyRequirement
+    ? t(`${count.toLocaleString("ja-JP")}回中 ${matchCount.toLocaleString("ja-JP")}回一致`)
+    : t(`${count.toLocaleString("ja-JP")}回を表示`);
   predictionStatus.className = "status-pill complete";
 
-  if (visibleRolls.length === 0) {
+  if (visibleIndices.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 7;
+    cell.colSpan = 2 + detailRollSets.length * 5;
     cell.className = "prediction-empty";
     cell.textContent = "指定した構成は表示範囲内にありません。表示回数を増やしてください。";
     row.append(cell);
@@ -2256,7 +2539,51 @@ function renderPredictionTable() {
   }
 
   predictionRows.replaceChildren(
-    ...tablePage(visibleRolls, "prediction").map((roll) => createPredictionRow(roll, requirements)),
+    ...tablePage(visibleIndices.map((index) => ({ index })), "prediction").map(({ index }) => {
+      const row = document.createElement("tr");
+      const offsetCell = document.createElement("th");
+      offsetCell.scope = "row";
+      offsetCell.textContent = `${index + 1}回先`;
+      row.append(offsetCell);
+
+      const matches = rowMatches(index);
+      if (matches.some(Boolean)) row.classList.add("prediction-match");
+
+      row.append(createSavedStateCell("bonus", index + 1));
+
+      detailRollSets.forEach((set, targetIndex) => {
+        const weaponType = set.weaponType;
+        const bonusIds = Array.from(set.rolls.slice(index * 5, index * 5 + 5));
+        const cell = document.createElement("td");
+        const group = document.createElement("div");
+        group.className = matches[targetIndex]
+          ? "detail-roll-group is-match"
+          : "detail-roll-group";
+        for (const bonusId of bonusIds) {
+          const tag = document.createElement("span");
+          tag.className = `bonus-tag ${bonusClassName(bonusId)}${EX_BONUS_IDS.has(bonusId) ? " ex" : ""}`;
+          tag.textContent = gogmaBonusName(weaponType, bonusId);
+          group.append(tag);
+        }
+        // 複数武器でも、EX厳選への引き継ぎはその武器の5枠の並びに置く。
+        if (bonusPrediction.mode === "reset") {
+          const keepButton = document.createElement("button");
+          keepButton.type = "button";
+          keepButton.className = "keep-transition-button";
+          keepButton.textContent = "この構成でEX厳選へ";
+          keepButton.addEventListener("click", () => void beginKeepOptimization(
+            { weaponType, attributeForce: set.attributeForce, label: set.label ?? "" },
+            bonusIds,
+            index + 1,
+          ));
+          group.append(keepButton);
+        }
+        cell.colSpan = 5;
+        cell.append(group);
+        row.append(cell);
+      });
+      return row;
+    }),
   );
 }
 
@@ -2292,34 +2619,42 @@ function createPredictionRow(roll, requirements) {
   }
   row.append(offsetCell);
 
-  row.append(createSavedStateCell(
-    "bonus",
-    roll.index + 1,
-    bonusPrediction.mode === "reset"
-      ? {
-          target: {
-            weaponType,
-            attributeForce: Number(predictionAttributeSelect.value),
-            label: "",
-          },
-          bonusIds: roll.bonusIds,
-        }
-      : null,
-  ));
+  row.append(createSavedStateCell("bonus", roll.index + 1));
 
+  const bonusCell = document.createElement("td");
+  bonusCell.className = "bonus-detail-cell";
+  const bonusSet = document.createElement("div");
+  bonusSet.className = "comparison-bonus-set";
   for (const bonusId of roll.bonusIds) {
-    const cell = document.createElement("td");
     const tag = document.createElement("span");
     tag.className = `bonus-tag ${bonusClassName(bonusId)}${EX_BONUS_IDS.has(bonusId) ? " ex" : ""}`;
     tag.textContent = gogmaBonusName(weaponType, bonusId);
-    cell.append(tag);
-    row.append(cell);
+    bonusSet.append(tag);
   }
+  // 「この構成でEX厳選へ」は保存後状態ではなく、この武器の5枠の並びに置く。
+  if (bonusPrediction.mode === "reset") {
+    const keepButton = document.createElement("button");
+    keepButton.type = "button";
+    keepButton.className = "keep-transition-button";
+    keepButton.textContent = "この構成でEX厳選へ";
+    keepButton.addEventListener("click", () => void beginKeepOptimization(
+      {
+        weaponType,
+        attributeForce: Number(predictionAttributeSelect.value),
+        label: "",
+      },
+      roll.bonusIds,
+      roll.index + 1,
+    ));
+    bonusSet.append(keepButton);
+  }
+  bonusCell.append(bonusSet);
+  row.append(bonusCell);
 
   return row;
 }
 
-function createSavedStateCell(kind, completedRolls, keepTransition = null, compact = false) {
+function createSavedStateCell(kind, completedRolls, compact = false) {
   const cell = document.createElement("td");
   const counterLabel = document.createElement("span");
   const counterValue = document.createElement("strong");
@@ -2357,18 +2692,6 @@ function createSavedStateCell(kind, completedRolls, keepTransition = null, compa
     else void adoptSkillPosition(completedRolls);
   });
   actions.append(adoptButton);
-  if (isBonus && keepTransition) {
-    const keepButton = document.createElement("button");
-    keepButton.type = "button";
-    keepButton.className = "keep-transition-button";
-    keepButton.textContent = "この構成でEX厳選へ";
-    keepButton.addEventListener("click", () => void beginKeepOptimization(
-      keepTransition.target,
-      keepTransition.bonusIds,
-      completedRolls,
-    ));
-    actions.append(keepButton);
-  }
   cell.append(counterLabel, counterValue, actions);
   return cell;
 }
@@ -2986,7 +3309,7 @@ function createComparisonRow(index) {
   offsetCell.scope = "row";
   offsetCell.textContent = `${index + 1}回先`;
   if (bonusExFilterEnabled.checked) row.classList.add("prediction-match");
-  row.append(offsetCell, createSavedStateCell("bonus", index + 1, null, true));
+  row.append(offsetCell, createSavedStateCell("bonus", index + 1, true));
 
   for (const target of comparisonRollSets) {
     const cell = document.createElement("td");
@@ -3364,7 +3687,7 @@ function createSkillPredictionRow(index, skillFilter, highlightEnabled) {
   const offsetCell = document.createElement("th");
   offsetCell.scope = "row";
   offsetCell.textContent = `${index + 1}回先`;
-  row.append(offsetCell, createSavedStateCell("skill", index + 1, null, true));
+  row.append(offsetCell, createSavedStateCell("skill", index + 1, true));
 
   for (const target of skillPredictionRollSets) {
     const roll = skillRollAt(target, index);

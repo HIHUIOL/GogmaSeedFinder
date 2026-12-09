@@ -1979,7 +1979,8 @@ button:disabled {
 }
 
 .keep-transition-button {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   margin-top: 8px;
   padding: 6px 8px;
   border: 1px solid #9e7d35;
@@ -2268,8 +2269,11 @@ button:disabled {
   color: #ebe4ff;
 }
 
-.continuation-code-cell {
-  min-width: 270px;
+/* 詳細フィルター単体表：コードの文字数で列幅を決め、余白で膨らませない。 */
+.detail-prediction-section .continuation-code-cell:not(.compact-state) {
+  min-width: 0;
+  width: 1%;
+  white-space: nowrap;
 }
 
 .continuation-code-cell.compact-state {
@@ -2328,6 +2332,7 @@ button:disabled {
 }
 
 .continuation-code-button {
+  max-width: 100%;
   padding: 6px 8px;
   border: 1px solid #55513f;
   border-radius: 7px;
@@ -2337,7 +2342,10 @@ button:disabled {
   font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  white-space: nowrap;
+  /* GSF2-B67723575-G87-S0 のような長いコードはハイフンで折り返す。 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .continuation-code-button:hover {
@@ -3331,4 +3339,90 @@ button:disabled {
   .skill-observation-row .roll-number {
     grid-column: auto;
   }
+}
+
+/* ---- 詳細フィルター：複数武器登録 ---- */
+.detail-multi-target {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #3d3f36;
+  border-radius: 14px;
+  background: #14150f;
+}
+
+.detail-target-heading {
+  margin-bottom: 10px;
+}
+
+.detail-target-heading h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.detail-target-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+/* 複数武器の結果セル：5枠を縦積みして横スクロールを抑える */
+.detail-roll-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+.detail-roll-group.is-match {
+  padding: 3px 4px;
+  border-radius: 8px;
+  outline: 1px solid #d8c98a;
+  background: rgba(216, 201, 138, 0.12);
+}
+
+/* 複数武器の詳細表：横スクロール時も「何回先」列を固定 */
+.detail-prediction-section .prediction-table > thead > tr > th:first-child,
+.detail-prediction-section .prediction-table > tbody > tr > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #191b16;
+}
+
+.detail-prediction-section .prediction-table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #191b16;
+}
+
+/* 複数武器で共通条件を使うときの注記。
+   外側が .prediction-filter-grid（5列）なので、全列にまたがらせる。 */
+.prediction-filter-grid > .detail-filter-shared-note {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  color: #b9b39c;
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.prediction-filter-grid > .detail-filter-shared-note[hidden] {
+  display: none;
+}
+
+/* 詳細フィルターの単体表：5枠を1セルにまとめ、その下に「この構成でEX厳選へ」を置く */
+.bonus-detail-cell {
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
+.bonus-detail-cell .comparison-bonus-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.bonus-detail-cell .comparison-bonus-set .keep-transition-button {
+  width: auto;
+  margin: 2px 0 0;
+  flex: 0 0 auto;
 }

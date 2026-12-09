@@ -51,6 +51,11 @@ const exampleState = {
   conditionMatchCount: 0, matchingRowCount: 0, targetName: "Custom Weapon", saveState: { skillCounter: 1000 },
   matches: [1, 2],
   comparisonTargetName: () => "Custom Weapon", gogmaBonusName: () => "基礎攻撃力強化Ⅱ",
+  targets: [{}, {}], detailTargetName: () => "Custom Weapon",
+  detailTargets: [{ id: "detail-a", weaponType: 3, attributeForce: 1, label: "" }],
+  detailFiltersByTarget: new Map(), predictionFilters: {}, detailTargetList: {},
+  matchCount: 0, detailRollSets: [], percent: 0, bonusFilterStatus: "",
+  skillFilterStatus: "", conditionMatch: 0, highlightSelectedWeapon: false,
   profileName: "Custom Weapon", composition: "攻撃・攻撃・攻撃・攻撃・斬れ味",
   label: "復元ボーナスカウンター", value: 1000, weaponName: "太刀",
 };

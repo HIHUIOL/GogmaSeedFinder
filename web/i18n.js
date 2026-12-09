@@ -90,6 +90,19 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "復元ボーナス5枠": ["5 Reinforcement Bonus slots", "復原加成5格", "复原加成5格"],
+  "この条件を登録した全武器に共通で適用します。": ["This condition applies to every registered weapon.", "此條件會套用至所有已登錄武器。", "此条件会应用到所有已登记武器。"],
+  "登録した全武器に共通の希望系統構成を順不同で探します。例：攻撃×4＋斬れ味×1": ["Find a shared desired bonus composition for all registered weapons, in any order. Example: Attack ×4 + Sharpness ×1", "為所有已登錄武器，以順序不限的方式尋找共通的目標系統組合。例：攻擊×4＋銳利度×1", "为所有已登记武器，以顺序不限的方式寻找共用的目标系统组合。例：攻击×4＋锋利度×1"],
+  "Ⅱ・Ⅲ・EXまで含めて、登録した全武器に共通の欲しいボーナスを順不同で指定します。": ["Specify desired bonuses shared by all registered weapons, including II, III, and EX, in any order.", "指定所有已登錄武器共通的目標加成（含Ⅱ・Ⅲ・EX），順序不限。", "指定所有已登记武器共用的目标加成（含Ⅱ・Ⅲ・EX），顺序不限。"],
+  "詳細フィルターの対象武器": ["Weapons in the Detail Filter", "詳細篩選的目標武器", "详细筛选的目标武器"],
+  "予測する回数": ["Num. of rolls", "顯示次數", "显示次数"],
+  "この組み合わせを登録": ["Register combo", "登錄此組合", "登记此组合"],
+  "登録をすべて削除": ["Clear all", "全部刪除", "全部删除"],
+  "登録した武器ごとに、下の詳細フィルターで個別の希望ボーナス条件を指定できます。登録が0件のときは、上の武器種・属性だけで単体予測します。": ["Set a separate desired-bonus condition for each registered weapon below. With no weapons registered, a single prediction uses the weapon type and element above.", "可為每把已登錄的武器，在下方詳細篩選中分別指定目標加成條件。未登錄任何武器時，僅以上方的武器種類與屬性做單體預測。", "可为每把已登记的武器，在下方详细筛选中分别指定目标加成条件。未登记任何武器时，仅以上方的武器种类与属性做单次预测。"],
+  "計算できませんでした": ["Could not calculate", "無法計算", "无法计算"],
+  "この武器種・属性は登録済みです。": ["This weapon type and element is already registered.", "此武器種類・屬性已登錄。", "此武器种类・属性已登记。"],
+  "登録した武器ごとに、欲しい系統構成を順不同で指定します。例：攻撃×4＋斬れ味×1": ["For each registered weapon, specify the desired bonus types in any order. Example: Attack ×4 + Sharpness ×1", "為每把已登錄武器，以順序不限的方式指定目標系統組合。例：攻擊×4＋銳利度×1", "为每把已登记武器，以顺序不限的方式指定目标系统组合。例：攻击×4＋锋利度×1"],
+  "登録した武器ごとに、Ⅱ・Ⅲ・EXまで含めた欲しいボーナスを指定します。": ["For each registered weapon, specify the desired bonuses including II, III, and EX.", "為每把已登錄武器，指定包含Ⅱ・Ⅲ・EX在內的目標加成。", "为每把已登记武器，指定包含Ⅱ・Ⅲ・EX在内的目标加成。"],
   "武器の属性": ["Weapon element", "武器屬性", "武器属性"],
   "内部位置の開始": ["Starting internal position", "內部位置開始值", "内部位置开始值"],
   "内部位置の終了": ["Ending internal position", "內部位置結束值", "内部位置结束值"],
@@ -617,8 +630,8 @@ function translateTemplate(source, locale, fallback = source) {
   if ((match = source.match(/^抽選(\d+)の(\d+)枠目$/))) return en ? `Roll ${match[1]}, slot ${match[2]}` : `抽选${match[1]}的第${match[2]}格`;
   if ((match = source.match(/^作成(\d+)の(\d+)枠目$/))) return en ? `Forge ${match[1]}, slot ${match[2]}` : `生产${match[1]}的第${match[2]}格`;
   if ((match = source.match(/^作成カウンター ([\d,]+)から予測$/))) return en ? `Forecasting from Forge Counter ${match[1]}` : `从生产计数器 ${match[1]}开始预测`;
-  if ((match = source.match(/^(\d+)回を表示$/))) return en ? `Showing ${match[1]} rolls` : `显示${match[1]}次`;
-  if ((match = source.match(/^(\d+)回中 (\d+)回一致$/))) return en ? `${match[2]} of ${match[1]} rolls match` : `${match[1]}次中有${match[2]}次符合`;
+  if ((match = source.match(/^([\d,]+)回を表示$/))) return en ? `Showing ${match[1]} rolls` : `显示${match[1]}次`;
+  if ((match = source.match(/^([\d,]+)回中 ([\d,]+)回一致$/))) return en ? `${match[2]} of ${match[1]} rolls match` : locale === "zh-Hans" ? `${match[1]}次中有${match[2]}次符合` : `${match[1]}次中有${match[2]}次符合`;
   if ((match = source.match(/^([\d,]+)行・([\d,]+)列をCSVへ出力しました。$/))) return en ? `Exported ${match[1]} rows and ${match[2]} columns to CSV.` : `已将${match[1]}列、${match[2]}栏导出为CSV。`;
   if ((match = source.match(/^([\d.]+)秒$/))) return en ? `${match[1]} sec` : `${match[1]}秒`;
   if ((match = source.match(/^復元([\d,]+)$/))) return en ? `Bonus ${match[1]}` : `复原 ${match[1]}`;
@@ -642,6 +655,7 @@ function translateTemplate(source, locale, fallback = source) {
       : hs ? `${prefix}${match[2]}${unit} × ${match[4]}次${filter}` : `${prefix}${match[2]}${unit} × ${match[4]}次${filter}`;
   }
   if ((match = source.match(/^EXが(\d+)個以上の結果は表示範囲内にありません。表示回数を増やすか最低EX数を下げてください。$/))) return en ? `No results in the displayed range have at least ${match[1]} EX bonuses. Increase the number of rolls or lower the minimum EX count.` : locale === "zh-Hans" ? `显示范围内没有至少${match[1]}个EX的结果。请增加显示次数或降低最低EX数量。` : `顯示範圍內沒有至少${match[1]}個EX的結果。請增加顯示次數或降低最低EX數量。`;
+  if ((match = source.match(/^([\d,]+)件$/))) return en ? `${match[1]} targets` : locale === "zh-Hans" ? `${match[1]} 个` : `${match[1]}個`;
   if ((match = source.match(/^([\d,]+)\/([\d,]+)件$/))) return en ? `${match[1]}/${match[2]} targets` : `${match[1]}/${match[2]}个目标`;
   if ((match = source.match(/^([\d,]+)件・基準seedと復元カウンター待ち$/))) return en ? `${match[1]} targets · waiting for base seed and Bonus Counter` : `${match[1]}个目标・等待基准seed与复原计数器`;
   if ((match = source.match(/^(\d+)\/(\d+) 武器の構成入力済み$/))) return en ? `${match[1]}/${match[2]} weapon compositions entered` : `已输入 ${match[1]}/${match[2]} 把武器的组合`;
