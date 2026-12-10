@@ -2537,6 +2537,7 @@ function makeDetailChipReorderable(chip, target) {
   chip.draggable = true;
   chip.classList.add("target-reorderable");
   chip.title = t("ドラッグして並び替え");
+  chip.dataset.detailTargetId = target.id;
   chip.prepend(handle);
 
   chip.addEventListener("dragstart", (event) => {
@@ -2581,6 +2582,70 @@ function makeDetailChipReorderable(chip, target) {
     draggedDetailTargetId = null;
     chip.classList.remove("target-dragging", "target-drop-before", "target-drop-after");
   });
+
+  // タッチ操作（スマートフォン）向け。HTML5 drag はモバイルで動かないことが多い。
+  let touchDrag = null;
+  const clearMarkers = () => {
+    document.querySelectorAll("#detail-target-list .target-drop-before, #detail-target-list .target-drop-after, #detail-target-list .target-dragging")
+      .forEach((node) => node.classList.remove("target-drop-before", "target-drop-after", "target-dragging"));
+  };
+  const commitMove = (destinationId, insertAfter) => {
+    if (!destinationId || destinationId === target.id) return;
+    if (moveDetailTarget(target.id, destinationId, insertAfter)) {
+      persistAppState();
+      renderDetailTargets();
+      void refreshPredictions();
+    }
+  };
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse") return;
+    event.preventDefault();
+    touchDrag = { pointerId: event.pointerId, destinationId: null, insertAfter: false };
+    handle.setPointerCapture?.(event.pointerId);
+    chip.classList.add("target-dragging");
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!touchDrag || event.pointerId !== touchDrag.pointerId) return;
+    event.preventDefault();
+    const destinationChip = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest("#detail-target-list .target-reorderable");
+    if (!destinationChip || destinationChip === chip) return;
+    const bounds = destinationChip.getBoundingClientRect();
+    touchDrag.destinationId = destinationChip.dataset.detailTargetId;
+    touchDrag.insertAfter = event.clientX >= bounds.left + bounds.width / 2;
+    document.querySelectorAll("#detail-target-list .target-drop-before, #detail-target-list .target-drop-after")
+      .forEach((node) => node.classList.remove("target-drop-before", "target-drop-after"));
+    destinationChip.classList.add(touchDrag.insertAfter ? "target-drop-after" : "target-drop-before");
+  });
+  const finishTouchDrag = (event) => {
+    if (!touchDrag || event.pointerId !== touchDrag.pointerId) return;
+    event.preventDefault();
+    const { destinationId, insertAfter } = touchDrag;
+    touchDrag = null;
+    clearMarkers();
+    commitMove(destinationId, insertAfter);
+  };
+  handle.addEventListener("pointerup", finishTouchDrag);
+  handle.addEventListener("pointercancel", () => {
+    touchDrag = null;
+    clearMarkers();
+  });
+
+  // キーボードでも並び替えできるようにする。
+  handle.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const currentIndex = detailTargets.findIndex((candidate) => candidate.id === target.id);
+    const destination = detailTargets[currentIndex + (event.key === "ArrowLeft" ? -1 : 1)];
+    if (!destination) return;
+    event.preventDefault();
+    if (moveDetailTarget(target.id, destination.id, event.key === "ArrowRight")) {
+      persistAppState();
+      renderDetailTargets();
+      void refreshPredictions();
+    }
+  });
+
   return chip;
 }
 
@@ -3499,16 +3564,26 @@ async function refreshComparisonPredictions() {
   }
 }
 
-// 「極限」判定：系統ごとに、EX になれる枠（最大2枠）がすべて EX であること。
-// 例 攻III 攻III 攻EX 斬EX 攻EX は攻撃が4枠・EX上限2 → EX2個で上限達成。極限。
-// 例 攻III 攻III 攻II  斬EX 攻EX は攻撃EXが1個だけ → 上限未達。極限ではない。
-const EX_BY_CATEGORY = new Map([
-  [0, new Set([15])],   // 攻撃
-  [1, new Set([16])],   // 会心
-  [2, new Set([14])],   // 属性
-  [3, new Set([10])],   // 斬れ味／装填数
+// 「極限」判定：系統ごとに、その系統で到達できる最大の構成になっていること。
+// EX は同一系統で最大2枠まで。残りの枠は、その系統で EX の次に高い段階が上限になる。
+//   攻撃4枠 → 攻EX×2 + 攻III×2 が上限（III より上は EX だが2枠で埋まる）
+//   攻撃2枠 → 攻EX×2
+//   攻撃1枠 → 攻EX×1（EX が使えるので最高は EX）
+const CATEGORY_TIERS = new Map([
+  // [段階値, その段階のボーナスID群]
+  [0, [[4, new Set([15])], [3, new Set([12])], [2, new Set([8])]]],          // 攻撃
+  [1, [[4, new Set([16])], [3, new Set([13])], [2, new Set([9])]]],          // 会心
+  [2, [[4, new Set([14])], [2, new Set([11])]]],                              // 属性
+  [3, [[4, new Set([10])], [1, new Set([6])]]],                               // 斬れ味／装填
 ]);
 const MAX_EX_PER_CATEGORY = 2;
+
+function tierOf(category, bonusId) {
+  for (const [tier, ids] of CATEGORY_TIERS.get(category) ?? []) {
+    if (ids.has(bonusId)) return tier;
+  }
+  return 0;
+}
 
 function bonusRollIsMaxed(bonusIds) {
   const slots = new Map();
@@ -3518,12 +3593,21 @@ function bonusRollIsMaxed(bonusIds) {
     entry.push(bonusId);
     slots.set(category, entry);
   }
+
   for (const [category, ids] of slots) {
-    const exIds = EX_BY_CATEGORY.get(category) ?? new Set();
-    // その系統で EX になれる枠数は、枠数と上限2の小さい方。
-    const requiredEx = Math.min(ids.length, MAX_EX_PER_CATEGORY);
-    const actualEx = ids.filter((id) => exIds.has(id)).length;
-    if (actualEx < requiredEx) return false;
+    const topEx = CATEGORY_TIERS.get(category)?.[0][0] ?? 4;
+    const count = ids.length;
+    // この系統で EX を使える枠数（上限2）。
+    const exSlots = Math.min(count, MAX_EX_PER_CATEGORY);
+    // 残りの枠は EX の次に高い段階。その段階の値を求める。
+    const tiersAll = (CATEGORY_TIERS.get(category) ?? []).map(([tier]) => tier);
+    const nonExTop = tiersAll.find((tier) => tier < topEx) ?? 0;
+
+    const sorted = ids.map((id) => tierOf(category, id)).sort((a, b) => b - a);
+    for (let index = 0; index < sorted.length; index += 1) {
+      const required = index < exSlots ? topEx : nonExTop;
+      if (sorted[index] < required) return false;
+    }
   }
   return true;
 }
@@ -3678,10 +3762,7 @@ function createComparisonRow(index) {
     const bonusSet = document.createElement("div");
     const roll = bonusRollAt(target, index);
     bonusSet.className = "comparison-bonus-set";
-    if (matchesTarget(target)) {
-      bonusSet.classList.add("ex-goal-hit");
-      cell.classList.add("ex-goal-hit");
-    }
+    if (matchesTarget(target)) bonusSet.classList.add("ex-goal-hit");
     for (const bonusId of roll) {
       const tag = document.createElement("span");
       tag.className = `bonus-tag compact ${bonusClassName(bonusId)}${EX_BONUS_IDS.has(bonusId) ? " ex" : ""}`;
