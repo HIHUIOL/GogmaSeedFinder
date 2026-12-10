@@ -90,6 +90,66 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "構成を探しています": ["Searching for a layout", "正在寻找构成", "正在寻找构成"],
+  "洗い切りを計算しています": ["Calculating reroll", "正在计算洗完等级", "正在计算洗完等级"],
+  "手順を比較しています": ["Comparing plans", "正在比较步骤", "正在比较步骤"],
+  "この武器種・属性では出ないボーナスが含まれています。": ["This bonus cannot appear for the selected weapon type and element.", "此武器種類・屬性不會出現該加成。", "此武器种类・属性不会出现该加成。"],
+  "先に武器を登録してください。": ["Register a weapon first.", "請先登錄武器。", "请先登记武器。"],
+  "差": ["Δ", "差", "差"],
+  "同じ構成で再復元": ["Keep bonuses", "保留構成再復原", "保留构成再复原"],
+  "ボーナスをリセットして再復元": ["Reset bonuses", "重置加成再復原", "重置加成再复原"],
+  "その場で完成": ["Done right away", "當場完成", "当场完成"],
+  "構成は変わりません。等級だけを振り直します。": ["The layout stays; only tiers are rerolled.", "構成不變，只重抽等級。", "构成不变，只重抽等级。"],
+  "5枠すべて抽選し直します。": ["All five slots are rerolled.", "5格全部重抽。", "5格全部重抽。"],
+  "構成はそのまま。等級だけを振り直します。": ["Layout unchanged; only tiers reroll.", "構成不變，只重抽等級。", "构成不变，只重抽等级。"],
+  "この構成が出た時点でリセットを止めてください。": ["Stop resetting as soon as this layout appears.", "出現此構成時就停止重置。", "出现此构成时就停止重置。"],
+  "この5枠が出れば完成です。": ["These five slots complete it.", "出現這5格就完成。", "出现这5格就完成。"],
+  "この構成が出たら止めてください。": ["Stop when this layout appears.", "出現此構成時停下。", "出现此构成时停下。"],
+  "同じ構成のまま再復元を続けます。": ["Keep the same layout and continue rerolling.", "維持相同構成繼續再復原。", "维持相同构成继续再复原。"],
+  "構成を確保": ["Secure layout", "確保構成", "确保构成"],
+  "洗い切って完成": ["Finish by rerolling tiers", "洗完等級完成", "洗完等级完成"],
+  "この位置で完成": ["Complete here", "此位置完成", "此位置完成"],
+  "範囲は自動です。目標が実機で成立する組み合わせであれば必ず見つかります。計算には少し時間がかかります。": ["The range is automatic. Any combination that can actually occur will be found; the calculation takes a little time.", "範圍為自動。只要目標是實際能出現的組合，就一定會找到。計算需要一點時間。", "范围为自动。只要目标是实际能出现的组合，就一定会找到。计算需要一点时间。"],
+  "系統": ["Categories", "系統", "系统"],
+  "攻撃": ["Attack", "攻擊", "攻击"],
+  "会心": ["Affinity", "會心", "会心"],
+  "登録した武器それぞれについて、いまの地点から「復元（洗い直し）」と「同じ構成で再復元（等級の振り直し）」をどう使えば最短で目標の5枠に届くかを計算します。1回の抽選は1つの武器にしか使えないため、複数武器は共有カウンター上の1本の手順として並べます。": ["For each registered weapon, work out the shortest route from the current position to its goal five slots, choosing between rerolling the bonus types and keeping the layout while rerolling tiers. Because each draw serves only one weapon, several weapons are laid out as one sequence on the shared counter.", "為每把已登錄武器計算：從目前位置出發，如何搭配「復原（重洗詞條）」與「保留構成再復原（重抽等級）」最快達到目標5格。由於每次抽選只能給一把武器，多把武器會排成共用計數器上的一條步驟。", "为每把已登记武器计算：从当前位置出发，如何搭配「复原（重洗词条）」与「保留构成再复原（重抽等级）」最快达到目标5格。由于每次抽选只能给一把武器，多把武器会排成共用计数器上的一条步骤。"],
+  "最速で極限まで": ["Fastest to Max", "最快達到極限", "最快达到极限"],
+  "武器を登録してください": ["Register a weapon to begin", "請先登錄武器", "请先登记武器"],
+  "対象の武器と目標": ["Weapons and goals", "目標武器與目標", "目标武器与目标"],
+  "例：火太刀A": ["e.g. Fire Long Sword A", "例：火屬性太刀A", "例：火属性太刀A"],
+  "目標 1": ["Goal 1", "目標 1", "目标 1"],
+  "目標の5枠（順序は問いません。この構成が出れば達成）": ["Goal slots (order does not matter; matching these five completes it)", "目標5格（順序不限，出現這組即達成）", "目标5格（顺序不限，出现这组即达成）"],
+  "探索范围": ["Search range", "搜尋範圍", "搜索范围"],
+  "当前计数器往后看多少次。范围越大越慢，但更可能找到更快的手顺。": ["How far ahead to look from the current counter. A wider range is slower but may find a faster plan.", "從目前計數器往後看多少次。範圍越大越慢，但更可能找到更快的步驟。", "从当前计数器往后看多少次。范围越大越慢，但更可能找到更快的步骤。"],
+  "復元を探索する回数": ["Rerolls to search", "搜尋復原次數", "搜索复原次数"],
+  "構成を保って再復元を試す回数": ["Keep-rerolls to try", "嘗試保留構成再復原次數", "尝试保留构成再复原次数"],
+  "最速手順を計算": ["Find fastest plan", "計算最速步驟", "计算最快步骤"],
+  "最速手順": ["Fastest plan", "最速步驟", "最快步骤"],
+  "最速手順を算出しました": ["Fastest plan calculated", "已算出最速步驟", "已算出最快步骤"],
+  "見つかりません": ["Not found", "找不到", "找不到"],
+  "合計": ["Total", "合計", "合计"],
+  "最速手順を計算できます": ["plans can be calculated", "可計算最速步驟", "可计算最快步骤"],
+  "目標の5枠をすべて選んでください。": ["Select all five goal slots.", "請選滿目標的5格。", "请选满目标的5格。"],
+  "同じ武器・同じ目標がすでに登録されています。": ["The same weapon and goal is already registered.", "相同武器與相同目標已登錄。", "相同武器与相同目标已登记。"],
+  "基準seedと復元ボーナスカウンターを先に設定してください。": ["Set the base seed and Bonus Counter first.", "請先設定基準seed與復原加成計數器。", "请先设置基准seed与复原加成计数器。"],
+  "指定した範囲では最速手順が見つかりませんでした。探索範囲を広げるか、目標を見直してください。": ["No plan was found within the range. Widen the search range or revise the goal.", "指定範圍內找不到最速步驟。請擴大搜尋範圍或重新檢視目標。", "指定范围内找不到最快步骤。请扩大搜索范围或重新审视目标。"],
+  "いまの地点から「復元（洗い直し）」と「同じ構成で再復元（等級の振り直し）」をどう使えば最短で目標の5枠に届くかを計算します。1回の抽選は1つの武器にしか使えないため、複数武器は共有カウンター上の1本の手順として並べます。": ["Works out the shortest route from the current position to each weapon's goal five slots, choosing between rerolling the bonus types and keeping the layout while rerolling tiers. Since each draw serves only one weapon, several weapons are laid out as one sequence on the shared counter.", "從目前位置開始，計算如何搭配「復元（重洗詞條）」與「保留構成再復原（重抽等級）」最快達到目標5格。由於每次抽選只能給一把武器，多把武器會排成共用計數器上的一條步驟。", "从当前位置开始，计算如何搭配「复原（重洗词条）」与「保留构成再复原（重抽等级）」最快达到目标5格。由于每次抽选只能给一把武器，多把武器会排成共用计数器上的一条步骤。"],
+  "回目で達成": ["reached at", "次達成", "次达成"],
+  "復元（洗い直し）を": ["Reroll (redo bonus types)", "復原（重洗詞條）", "复原（重洗词条）"],
+  "回。そのまま目標の5枠が出ます。": ["rolls. The goal five slots appear directly.", "次。直接出現目標5格。", "次。直接出现目标5格。"],
+  "次の構成が出たら「同じ構成で再復元」に切り替えます。": ["When this layout appears, switch to keeping the layout.", "出現以下構成時，切換為「保留構成再復原」。", "出现以下构成时，切换为「保留构成再复原」。"],
+  "同じ構成で再復元を": ["Keep the layout and reroll", "保留構成再復原", "保留构成再复原"],
+  "回目で目標の5枠になります。": ["rolls, reaching the goal at", "次達成目標5格。", "次达到目标5格。"],
+  "表示される「復元」「同じ構成で再復元」の回数は、いまの地点からの累計です。ゲーム内でその通りに進めてください。": ["The roll counts are cumulative from the current position. Follow them in game in that order.", "顯示的「復原」「保留構成再復原」次數，都是從目前位置的累計值。請照此在遊戲中操作。", "显示的「复原」「保留构成再复原」次数，都是从当前位置的累计值。请照此在游戏中操作。"],
+  "一致結果だけ表示": ["Show matches only", "僅顯示符合結果", "仅显示符合结果"],
+  "指定なし": ["Any", "不指定", "不指定"],
+  "中止": ["Cancel", "取消", "取消"],
+  "計算中": ["Calculating", "計算中", "计算中"],
+  "中止しました。": ["Cancelled.", "已中止。", "已中止。"],
+  "計算に失敗しました": ["Calculation failed", "計算失敗", "计算失败"],
+  "範囲内で見つかりませんでした": ["not found within range", "範圍內找不到", "范围内找不到"],
+  "件の最速手順を計算できます": ["plans can be calculated", "件的步驟可計算", "件的步骤可计算"],
   "極限": ["Max", "極限", "极限"],
   "極限（5枠すべてEX／同一系統は最大2枠）の結果は表示範囲内にありません。表示回数を増やしてください。": ["No Max result (all five slots EX, at most two EX per category) in the displayed range. Increase the number of rolls.", "顯示範圍內沒有極限（5格全部EX／同一系統最多2格）的結果。請增加顯示次數。", "显示范围内没有极限（5格全部EX／同一系统最多2格）的结果。请增加显示次数。"],
   "並び順": ["Sort order", "排列順序", "排列顺序"],
@@ -391,9 +451,9 @@ const UI_TEXT = {
   "会EX": ["Aff EX", "會EX", "会EX"],
   "属II": ["Ele II", "屬II", "属II"],
   "属EX": ["Ele EX", "屬EX", "属EX"],
-  "斬I": ["Shp", "銳", "锐"],
+  "斬I": ["Shp I", "銳I", "锐I"],
   "斬EX": ["Shp EX", "銳EX", "锐EX"],
-  "装I": ["Ammo", "裝", "装"],
+  "装I": ["Ammo I", "裝I", "装I"],
   "装EX": ["Ammo EX", "裝EX", "装EX"],
   "予測結果を表示するとCSVへ出力できます。": ["Display forecast results to enable CSV export.", "顯示預測結果後即可匯出CSV。", "显示预测结果后即可导出CSV。"],
   "近接武器は攻撃・会心・属性・斬れ味の10候補です。": ["Melee weapons use 10 Attack, Affinity, Element, and Sharpness candidates.", "近戰武器使用攻擊、會心、屬性與銳利度共10個候選。", "近战武器使用攻击、会心、属性与锋利度共10个候选。"],
@@ -673,6 +733,84 @@ function translateTemplate(source, locale, fallback = source) {
   if ((match = source.match(/^・極限 ([\d,]+)行$/))) {
     return en ? ` · Max ${match[1]} rows` : locale === "zh-Hans" ? `・极限 ${match[1]}行` : `・極限 ${match[1]}行`;
   }
+  if ((match = source.match(/^復元カウンター([\d,]+)まで進めると、そのまま目標の5枠が出ます。$/))) {
+    return en
+      ? `Advance the Reinforcement Bonus Counter to ${match[1]} and the goal five slots appear directly.`
+      : locale === "zh-Hans" ? `把复原加成计数器推进到 ${match[1]}，就会直接出现目标 5 格。` : `把復原加成計數器推進到 ${match[1]}，就會直接出現目標 5 格。`;
+  }
+  if ((match = source.match(/^①復元カウンター([\d,]+)から([\d,]+)まで進めます。次の構成が出たら「同じ構成で再復元」に切り替えます。$/))) {
+    return en
+      ? `(1) Advance the counter from ${match[1]} to ${match[2]}. When the layout below appears, switch to keeping it.`
+      : locale === "zh-Hans" ? `① 把复原加成计数器从 ${match[1]} 推进到 ${match[2]}。出现下列构成时，切换为「保留构成再复原」。` : `① 把復原加成計數器從 ${match[1]} 推進到 ${match[2]}。出現下列構成時，切換為「保留構成再復原」。`;
+  }
+  if ((match = source.match(/^②そのまま([\d,]+)まで進めると、目標の5枠になります。$/))) {
+    return en
+      ? `(2) Keep going to ${match[1]} and the goal five slots appear.`
+      : locale === "zh-Hans" ? `② 继续推进到 ${match[1]}，就得到目标 5 格。` : `② 繼續推進到 ${match[1]}，就得到目標 5 格。`;
+  }
+  if ((match = source.match(/^「(.+)」のEXは最大2枠です。3枠以上は絶対に出ません。$/))) {
+    return en
+      ? `Only two EX slots per category. Three or more never occurs.`
+      : locale === "zh-Hans" ? `「${t(match[1])}」的 EX 最多 2 格，3 格以上绝对不会出现。` : `「${t(match[1])}」的 EX 最多 2 格，3 格以上絕對不會出現。`;
+  }
+  if ((match = source.match(/^カウンター ([\d,]+)$/))) {
+    return en ? `Counter ${match[1]}` : locale === "zh-Hans" ? `计数器 ${match[1]}` : `計數器 ${match[1]}`;
+  }
+  if ((match = source.match(/^復元カウンターを ([\d,]+) まで進めると、そのまま目標の5枠が出ます。$/))) {
+    return en
+      ? `Advance the counter to ${match[1]} and the goal five slots appear directly.`
+      : locale === "zh-Hans" ? `把复原加成计数器推进到 ${match[1]}，就会直接出现目标 5 格。` : `把復原加成計數器推進到 ${match[1]}，就會直接出現目標 5 格。`;
+  }
+  if ((match = source.match(/^復元カウンターを ([\d,]+) から ([\d,]+) まで進めます。この5枠で完成です。$/))) {
+    return en
+      ? `Advance the counter from ${match[1]} to ${match[2]}; these five slots complete it.`
+      : locale === "zh-Hans" ? `把复原加成计数器从 ${match[1]} 推进到 ${match[2]}，这 5 格就完成。` : `把復原加成計數器從 ${match[1]} 推進到 ${match[2]}，這 5 格就完成。`;
+  }
+  if ((match = source.match(/^復元カウンターを ([\d,]+) から ([\d,]+) まで進めます。この構成になったら「同じ構成で再復元」へ切り替えます。$/))) {
+    return en
+      ? `Advance the counter from ${match[1]} to ${match[2]}. When this layout appears, switch to keeping it.`
+      : locale === "zh-Hans" ? `把复原加成计数器从 ${match[1]} 推进到 ${match[2]}。出现此构成时，切换为「保留构成再复原」。` : `把復原加成計數器從 ${match[1]} 推進到 ${match[2]}。出現此構成時，切換為「保留構成再復原」。`;
+  }
+  if ((match = source.match(/^同じ構成で再復元を ([\d,]+) 回。カウンター ([\d,]+) で目標の5枠になります。$/))) {
+    return en
+      ? `Keep the layout and reroll ${match[1]} times; counter ${match[2]} reaches the goal five slots.`
+      : locale === "zh-Hans" ? `保留构成再复原 ${match[1]} 次，计数器 ${match[2]} 时得到目标 5 格。` : `保留構成再復原 ${match[1]} 次，計數器 ${match[2]} 時得到目標 5 格。`;
+  }
+  if ((match = source.match(/^復元を ([\d,]+) から ([\d,]+) まで進めます。この5枠で完成です。$/))) {
+    return en
+      ? `Reroll from ${match[1]} to ${match[2]}; these five slots complete it.`
+      : locale === "zh-Hans" ? `复原 ${match[1]} → ${match[2]}，这 5 格就完成。` : `復原 ${match[1]} → ${match[2]}，這 5 格就完成。`;
+  }
+  if ((match = source.match(/^復元を ([\d,]+) から ([\d,]+) まで進めます。この構成で止め、「同じ構成で再復元」に切り替えます。$/))) {
+    return en
+      ? `Reroll from ${match[1]} to ${match[2]}. Stop on this layout and switch to keeping it.`
+      : locale === "zh-Hans" ? `复原 ${match[1]} → ${match[2]}。停在这个构成上，切换为「保留构成再复原」。` : `復原 ${match[1]} → ${match[2]}。停在這個構成上，切換為「保留構成再復原」。`;
+  }
+  if ((match = source.match(/^同じ構成で再復元を ([\d,]+) 回（([\d,]+) から ([\d,]+)）。ここで目標の5枠が揃います。$/))) {
+    return en
+      ? `Keep the layout and reroll ${match[1]} times (${match[2]} to ${match[3]}), reaching the goal.`
+      : locale === "zh-Hans" ? `保留构成再复原 ${match[1]} 次（${match[2]} → ${match[3]}），目标 5 格到齐。` : `保留構成再復原 ${match[1]} 次（${match[2]} → ${match[3]}），目標 5 格到齊。`;
+  }
+  if ((match = source.match(/^差 ([\d,]+)$/))) {
+    return en ? `+${match[1]}` : `差 ${match[1]}`;
+  }
+  if ((match = source.match(/^復元ボーナスカウンターが大きすぎます（([\d,]+) 以下で入力してください）。$/))) {
+    return en
+      ? `The Bonus Counter is too large. Enter ${match[1]} or less.`
+      : locale === "zh-Hans" ? `复原加成计数器过大。请输入 ${match[1]} 以下的值。` : `復原加成計數器過大。請輸入 ${match[1]} 以下的值。`;
+  }
+  if ((match = source.match(/^この武器では出ない目標があります（(.+)）。$/))) {
+    return en
+      ? `These goals cannot appear for their weapon: ${match[1]}`
+      : locale === "zh-Hans" ? `有目标无法从对应武器出现：${match[1]}` : `有目標無法從對應武器出現：${match[1]}`;
+  }
+  if ((match = source.match(/^合計 ([\d,]+) 回$/))) {
+    return en ? `Total ${match[1]} rolls` : locale === "zh-Hans" ? `合计 ${match[1]} 次` : `合計 ${match[1]} 次`;
+  }
+  if ((match = source.match(/^(\d+)回目で達成$/))) {
+    return en ? `reached at ${match[1]}` : locale === "zh-Hans" ? `第 ${match[1]} 次达成` : `第 ${match[1]} 次達成`;
+  }
+  if ((match = source.match(/^目標 (\d+)$/))) return en ? `Goal ${match[1]}` : `目標 ${match[1]}`;
   if ((match = source.match(/^([\d,]+)件$/))) return en ? `${match[1]} targets` : locale === "zh-Hans" ? `${match[1]} 个` : `${match[1]}個`;
   if ((match = source.match(/^([\d,]+)\/([\d,]+)件$/))) return en ? `${match[1]}/${match[2]} targets` : `${match[1]}/${match[2]}个目标`;
   if ((match = source.match(/^([\d,]+)件・基準seedと復元カウンター待ち$/))) return en ? `${match[1]} targets · waiting for base seed and Bonus Counter` : `${match[1]}个目标・等待基准seed与复原计数器`;

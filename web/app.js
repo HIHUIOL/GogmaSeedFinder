@@ -12,6 +12,15 @@ import {
   predictArtianBaseRolls,
 } from "./artian-base-rng.js";
 import { localizedTargetName, t } from "./i18n.js";
+import { setupFastestTab } from "./fastest-tab.js";
+import {
+  categoryOf,
+  categoryProfile,
+  layoutOf,
+  matchesGoalMultiset,
+  sameCategoryProfile,
+  solveGlobalOptimal,
+} from "./fastest-max.js";
 
 const WEAPON_TYPES = [
   [0, "大剣"],
@@ -468,6 +477,46 @@ if (selectedCandidate) {
 if (selectedSkillCounter !== null) void refreshSkillPredictions();
 if (currentArtianBaseCounter() !== null) refreshArtianBasePredictions();
 
+// 「最速で極限まで」タブの初期化
+const fastestTabState = setupFastestTab({
+  t,
+  WEAPON_TYPES,
+  ATTRIBUTES,
+  optionName,
+  localizedTargetName,
+  getBonusesForWeapon: (weaponType, attributeForce) =>
+    gogmaBonusesForWeapon(weaponType, attributeForce),
+  getCategoriesForWeapon: (weaponType, attributeForce) =>
+    keepCategoriesForWeapon(weaponType, attributeForce),
+  gogmaBonusName: (weaponType, id) => t(gogmaBonusName(weaponType, id)),
+  compactName: (weaponType, id) => t(compactGogmaBonusName(weaponType, id)),
+  categoryOf,
+  categoryProfile,
+  matchesGoalMultiset,
+  sameCategoryProfile,
+  layoutOf,
+  solveGlobalOptimal,
+  state: () => saveState,
+  wasm: {
+    ensureReady: async () => { await ensurePredictionWasm(); },
+    resetRolls: ({ baseSeed, target, counter, count }) =>
+      predict_gogma_rolls(
+        baseSeed, target.weaponType, target.attributeForce, counter, 35, count,
+      ),
+    keepRolls: ({ baseSeed, target, counter, layout, count }) =>
+      predict_gogma_keep_rolls(
+        baseSeed, target.weaponType, target.attributeForce, counter, 35, count,
+        new Uint8Array(layout),
+      ),
+  },
+  populateSelect,
+  initialTargets: persistedAppState.fastestTargets,
+  persist: ({ targets }) => {
+    if (targets) persistedAppState.fastestTargets = normalizeFastestTargets(targets);
+    persistAppState();
+  },
+});
+
 document.querySelector("#load-sample").addEventListener("click", () => {
   weaponSelect.value = "8";
   attributeSelect.value = "1";
@@ -881,6 +930,37 @@ function renderSkillFilterSeriesOptions(selectedIndices = new Set()) {
   );
 }
 
+// 08 最速タブ：保存された登録内容を検証して取り込む。
+// 壊れた値は捨て、武器種・属性・目標が揃っているものだけ残す。
+function normalizeFastestTargets(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === "object")
+    .map((entry, index) => ({
+      id: typeof entry.id === "string" && entry.id ? entry.id : `fastest-legacy-${index}`,
+      weaponType: Number(entry.weaponType),
+      attributeForce: Number(entry.attributeForce),
+      label: typeof entry.label === "string" ? entry.label.slice(0, 24) : "",
+      goalIds: Array.isArray(entry.goalIds)
+        ? entry.goalIds.filter((id) => Number.isSafeInteger(id)).slice(0, 5)
+        : [],
+    }))
+    .filter((entry) => Number.isSafeInteger(entry.weaponType)
+      && Number.isSafeInteger(entry.attributeForce)
+      && entry.goalIds.length === 5);
+}
+
+function normalizeFastestSettings(raw) {
+  const clamp = (value, fallback) => {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number >= 10 && number <= 5000 ? number : fallback;
+  };
+  return {
+    horizon: clamp(raw?.horizon, 300),
+    lookahead: clamp(raw?.lookahead, 200),
+  };
+}
+
 function loadPersistedAppState() {
   const emptyState = {
     baseSeed: null,
@@ -998,6 +1078,8 @@ function loadPersistedAppState() {
       keepLayoutSort: ["manual", "counter-asc", "counter-desc", "name"].includes(saved?.keepLayoutSort)
         ? saved.keepLayoutSort
         : "manual",
+      fastestTargets: normalizeFastestTargets(saved?.fastestTargets),
+      fastestSettings: normalizeFastestSettings(saved?.fastestSettings),
     };
   } catch {
     return {
@@ -1008,6 +1090,8 @@ function loadPersistedAppState() {
       detailTargets: [],
       detailFilters: [null, null, null, null, null],
       keepLayoutSort: "manual",
+      fastestTargets: [],
+      fastestSettings: normalizeFastestSettings(null),
     };
   }
 }
@@ -1025,6 +1109,9 @@ function persistAppState() {
         detailTargets,
         detailFilters: snapshotPredictionFilters(),
         keepLayoutSort: keepLayoutSortSelect?.value ?? "manual",
+        // 08 最速で極限まで：登録した武器と目標
+        fastestTargets: fastestTabState?.getTargets?.() ?? [],
+        fastestSettings: fastestTabState?.getSettings?.() ?? null,
       }),
     );
   } catch {

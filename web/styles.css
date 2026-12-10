@@ -3523,3 +3523,259 @@ button:disabled {
   outline: 1px solid #d8c98a;
   background: rgba(216, 201, 138, 0.12);
 }
+
+/* ---- 08 最速で極限まで ---- */
+.fastest-goal-caption {
+  margin: 14px 0 8px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.fastest-chip-goal {
+  color: var(--muted);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+}
+
+.fastest-settings {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #3d3f36;
+  border-radius: 14px;
+  background: #14150f;
+}
+
+.fastest-settings h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.fastest-settings > p,
+.fastest-settings-grid {
+  margin: 0;
+}
+
+.fastest-settings-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin: 12px 0;
+}
+
+.fastest-progress {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.fastest-result {
+  margin-top: 18px;
+}
+
+.fastest-settings-note {
+  margin: 10px 0 14px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+
+/* ---- 08 最速手順の一覧 ---- */
+.fastest-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fastest-step {
+  padding: 14px 16px;
+  border: 1px solid #3d3f36;
+  border-left: 3px solid #55513f;
+  border-radius: 12px;
+  background: #14150f;
+}
+
+.fastest-step-keep {
+  border-left-color: var(--gold-bright);
+}
+
+.fastest-step-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.fastest-step-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgb(214 179 92 / 18%);
+  color: var(--gold-bright);
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.fastest-step-name {
+  min-width: 0;
+  color: #e8e3d4;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.fastest-step-kind {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.fastest-step-keep .fastest-step-kind {
+  color: var(--gold-bright);
+}
+
+.fastest-step-position {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  margin: 8px 0 6px;
+}
+
+.fastest-step-range {
+  color: var(--gold-bright);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* 「差」はこの手順で進める回数そのもの。いちばん目立たせる。 */
+.fastest-step-delta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 12px 3px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 6%);
+}
+
+.fastest-step-delta-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.fastest-step-delta-value {
+  color: #ffffff;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.fastest-step-note {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.fastest-step-goal {
+  margin: 0;
+  color: #d8c98a;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+}
+
+.fastest-step-systems {
+  margin: 6px 0 0;
+  color: #8d8773;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.fastest-step-empty {
+  padding: 14px 16px;
+  border: 1px dashed #3d3f36;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* ---- 2つの操作を視覚的に分ける ----
+   ・リセット（5枠を全部抽選し直す） = 青系 + ↻
+   ・同じ構成で再復元（等級だけ振り直す） = 金系 + ▲
+   ゲーム内で押し間違えないよう、色・記号・枠線をすべて変える。 */
+
+.fastest-step-lock {
+  border-left-color: #4a7ba7;
+  background: linear-gradient(90deg, rgb(74 123 167 / 8%), #14150f 40%);
+}
+
+.fastest-step-keep {
+  border-left-color: var(--gold-bright);
+  background: linear-gradient(90deg, rgb(214 179 92 / 8%), #14150f 40%);
+}
+
+.fastest-step-lock .fastest-step-order {
+  background: rgb(74 123 167 / 25%);
+  color: #9fc4e4;
+}
+
+.fastest-step-keep .fastest-step-order {
+  background: rgb(214 179 92 / 25%);
+  color: var(--gold-bright);
+}
+
+.fastest-step-kind {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fastest-step-lock .fastest-step-kind {
+  border: 1px solid rgb(74 123 167 / 60%);
+  background: rgb(74 123 167 / 16%);
+  color: #9fc4e4;
+}
+
+.fastest-step-lock .fastest-step-kind::before {
+  content: "↻ ";
+}
+
+.fastest-step-keep .fastest-step-kind {
+  border: 1px solid rgb(214 179 92 / 65%);
+  background: rgb(214 179 92 / 16%);
+  color: var(--gold-bright);
+}
+
+.fastest-step-keep .fastest-step-kind::before {
+  content: "▲ ";
+}
+
+/* 位置の数字も操作ごとに色を変える */
+.fastest-step-lock .fastest-step-range {
+  color: #9fc4e4;
+}
+
+.fastest-step-keep .fastest-step-range {
+  color: var(--gold-bright);
+}

@@ -109,6 +109,7 @@
         <button type="button" class="tab-button" data-tab="skill-future" aria-selected="false"><span>05</span>スキル未来予測</button>
         <button type="button" class="tab-button" data-tab="artian-search" aria-selected="false"><span>06</span>通常アーティアカウンター特定</button>
         <button type="button" class="tab-button" data-tab="artian-future" aria-selected="false"><span>07</span>通常アーティア未来予測</button>
+        <button type="button" class="tab-button" data-tab="fastest" aria-selected="false"><span>08</span>最速で極限まで</button>
       </nav>
 
       <div class="tab-view active" data-tab-view="guide">
@@ -512,6 +513,56 @@
             </div>
           </section>
 
+        </section>
+      </div>
+
+      <div class="tab-view" data-tab-view="fastest" hidden>
+        <section class="panel fastest-section" aria-labelledby="fastest-title">
+          <div class="section-heading">
+            <div><p class="step">FASTEST TO MAX</p><h2 id="fastest-title">最速で極限まで</h2></div>
+            <p id="fastest-status" class="status-pill">武器を登録してください</p>
+          </div>
+          <p class="prediction-intro">登録した武器それぞれについて、いまの地点から「復元（洗い直し）」と「同じ構成で再復元（等級の振り直し）」をどう使えば最短で目標の5枠に届くかを計算します。1回の抽選は1つの武器にしか使えないため、複数武器は共有カウンター上の1本の手順として並べます。</p>
+
+          <section class="fastest-registration" aria-labelledby="fastest-register-title">
+            <div class="section-heading compact-heading">
+              <div><p class="step">WEAPONS</p><h3 id="fastest-register-title">対象の武器と目標</h3></div>
+              <p id="fastest-target-capacity" class="status-pill">0件</p>
+            </div>
+            <div class="field-grid fastest-target-grid">
+              <label><span>表示名（任意）</span><input id="fastest-label" type="text" maxlength="24" placeholder="例：火太刀A" /></label>
+              <label><span>武器種</span><select id="fastest-weapon-type"></select></label>
+              <label><span>属性</span><select id="fastest-attribute-force"></select></label>
+            </div>
+            <p class="fastest-goal-caption">目標の5枠（順序は問いません。この構成が出れば達成）</p>
+            <div id="fastest-goal-grid" class="prediction-filter-grid"></div>
+            <div class="comparison-actions">
+              <button id="add-fastest-target" class="secondary small-button" type="button">この組み合わせを登録</button>
+              <button id="clear-fastest-targets" class="text-button" type="button">登録をすべて削除</button>
+            </div>
+            <div id="fastest-target-list" class="comparison-target-list" aria-live="polite"></div>
+            <p id="fastest-target-error" class="error" role="alert" hidden></p>
+          </section>
+
+          <section class="fastest-settings" aria-labelledby="fastest-settings-title">
+            <div><h3 id="fastest-settings-title">探索范围</h3><p>当前计数器往后看多少次。范围越大越慢，但更可能找到更快的手顺。</p></div>
+            <p class="fastest-settings-note">範囲は自動です。目標が実機で成立する組み合わせであれば必ず見つかります。計算には少し時間がかかります。</p>
+            <div class="comparison-actions">
+              <button id="run-fastest" class="primary" type="button">最速手順を計算</button>
+              <button id="cancel-fastest" class="secondary small-button" type="button" hidden>中止</button>
+            </div>
+            <p id="fastest-progress" class="fastest-progress" aria-live="polite"></p>
+            <p id="fastest-error" class="error" role="alert" hidden></p>
+          </section>
+
+          <section class="fastest-result" aria-labelledby="fastest-result-title" hidden>
+            <div class="section-heading compact-heading">
+              <div><p class="step">PLAN</p><h3 id="fastest-result-title">最速手順</h3></div>
+              <p id="fastest-total" class="status-pill">—</p>
+            </div>
+            <ol id="fastest-steps" class="fastest-steps"></ol>
+            <p class="adoption-note">表示される「復元」「同じ構成で再復元」の回数は、いまの地点からの累計です。ゲーム内でその通りに進めてください。</p>
+          </section>
         </section>
       </div>
       <footer class="site-footer">
