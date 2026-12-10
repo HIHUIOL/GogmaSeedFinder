@@ -2507,6 +2507,83 @@ function hideDetailTargetError() {
   detailTargetError.textContent = "";
 }
 
+// 詳細フィルターの登録武器をドラッグで並び替える。
+// 比較タブの並びとは独立したデータなので、detailTargets だけを並べ替える。
+let draggedDetailTargetId = null;
+
+function moveDetailTarget(sourceId, destinationId, insertAfter) {
+  const from = detailTargets.findIndex((target) => target.id === sourceId);
+  const to = detailTargets.findIndex((target) => target.id === destinationId);
+  if (from < 0 || to < 0 || from === to) return false;
+  const next = [...detailTargets];
+  const [moved] = next.splice(from, 1);
+  let insertIndex = to;
+  if (from < to) insertIndex -= 1;
+  if (insertAfter) insertIndex += 1;
+  next.splice(insertIndex, 0, moved);
+  detailTargets = next;
+  return true;
+}
+
+function makeDetailChipReorderable(chip, target) {
+  const handle = document.createElement("span");
+  handle.className = "target-drag-handle";
+  handle.textContent = "⠿";
+  handle.tabIndex = 0;
+  handle.setAttribute("role", "button");
+  handle.setAttribute("aria-label", `${detailTargetName(target)}: ${t("ドラッグして並び替え")}`);
+  handle.title = t("ドラッグして並び替え");
+
+  chip.draggable = true;
+  chip.classList.add("target-reorderable");
+  chip.title = t("ドラッグして並び替え");
+  chip.prepend(handle);
+
+  chip.addEventListener("dragstart", (event) => {
+    if (event.target instanceof Element && event.target.closest(".target-remove")) {
+      event.preventDefault();
+      return;
+    }
+    draggedDetailTargetId = target.id;
+    chip.classList.add("target-dragging");
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", target.id);
+    }
+  });
+  chip.addEventListener("dragover", (event) => {
+    if (!draggedDetailTargetId || draggedDetailTargetId === target.id) return;
+    event.preventDefault();
+    const bounds = chip.getBoundingClientRect();
+    const insertAfter = event.clientX >= bounds.left + bounds.width / 2;
+    document.querySelectorAll("#detail-target-list .target-drop-before, #detail-target-list .target-drop-after")
+      .forEach((node) => node.classList.remove("target-drop-before", "target-drop-after"));
+    chip.classList.add(insertAfter ? "target-drop-after" : "target-drop-before");
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  });
+  chip.addEventListener("dragleave", (event) => {
+    if (event.relatedTarget instanceof Node && chip.contains(event.relatedTarget)) return;
+    chip.classList.remove("target-drop-before", "target-drop-after");
+  });
+  chip.addEventListener("drop", (event) => {
+    if (!draggedDetailTargetId || draggedDetailTargetId === target.id) return;
+    event.preventDefault();
+    const bounds = chip.getBoundingClientRect();
+    const insertAfter = event.clientX >= bounds.left + bounds.width / 2;
+    if (moveDetailTarget(draggedDetailTargetId, target.id, insertAfter)) {
+      persistAppState();
+      renderDetailTargets();
+      void refreshPredictions();
+    }
+    draggedDetailTargetId = null;
+  });
+  chip.addEventListener("dragend", () => {
+    draggedDetailTargetId = null;
+    chip.classList.remove("target-dragging", "target-drop-before", "target-drop-after");
+  });
+  return chip;
+}
+
 function renderDetailTargets(values = null) {
   if (!detailTargetList) return;
   detailTargetCapacity.textContent = t(`${detailTargets.length}件`);
@@ -2528,6 +2605,7 @@ function renderDetailTargets(values = null) {
         void refreshPredictions();
       });
       chip.append(name, remove);
+      makeDetailChipReorderable(chip, target);
       return chip;
     }),
   );
@@ -3421,16 +3499,31 @@ async function refreshComparisonPredictions() {
   }
 }
 
-// 同一系統は最大2枠までしかEXにならない。5枠すべてがEXで、
-// かつ同じ系統のEXが2枠を超えていない行を「極限」とみなす。
+// 「極限」判定：系統ごとに、EX になれる枠（最大2枠）がすべて EX であること。
+// 例 攻III 攻III 攻EX 斬EX 攻EX は攻撃が4枠・EX上限2 → EX2個で上限達成。極限。
+// 例 攻III 攻III 攻II  斬EX 攻EX は攻撃EXが1個だけ → 上限未達。極限ではない。
+const EX_BY_CATEGORY = new Map([
+  [0, new Set([15])],   // 攻撃
+  [1, new Set([16])],   // 会心
+  [2, new Set([14])],   // 属性
+  [3, new Set([10])],   // 斬れ味／装填数
+]);
+const MAX_EX_PER_CATEGORY = 2;
+
 function bonusRollIsMaxed(bonusIds) {
-  const perCategory = new Map();
+  const slots = new Map();
   for (const bonusId of bonusIds) {
-    if (!EX_BONUS_IDS.has(bonusId)) return false;
     const category = bonusCategoryId(bonusId);
-    const used = (perCategory.get(category) ?? 0) + 1;
-    if (used > 2) return false;
-    perCategory.set(category, used);
+    const entry = slots.get(category) ?? [];
+    entry.push(bonusId);
+    slots.set(category, entry);
+  }
+  for (const [category, ids] of slots) {
+    const exIds = EX_BY_CATEGORY.get(category) ?? new Set();
+    // その系統で EX になれる枠数は、枠数と上限2の小さい方。
+    const requiredEx = Math.min(ids.length, MAX_EX_PER_CATEGORY);
+    const actualEx = ids.filter((id) => exIds.has(id)).length;
+    if (actualEx < requiredEx) return false;
   }
   return true;
 }
@@ -3551,13 +3644,33 @@ function exportVisibleBonusPredictionsCsv() {
   bonusExportStatus.textContent = `${rows.length.toLocaleString("ja-JP")}行・${headers.length.toLocaleString("ja-JP")}列をCSVへ出力しました。`;
 }
 
+// 現在の EX 絞り込み条件（5個以上 / 極限）を読み取る。
+function exCriteria() {
+  const raw = bonusExFilterCountSelect.value;
+  return raw === "max"
+    ? { isMax: true, minimum: 5 }
+    : { isMax: false, minimum: Number(raw) };
+}
+
 function createComparisonRow(index) {
   const row = document.createElement("tr");
   const offsetCell = document.createElement("th");
 
   offsetCell.scope = "row";
   offsetCell.textContent = `${index + 1}回先`;
-  if (bonusExFilterEnabled.checked) row.classList.add("prediction-match");
+
+  // EX 条件を満たす武器のセルだけを強調する（行全体は塗らない）。
+  const rowCriteria = exCriteria();
+  const matchesTarget = (target) => {
+    if (!bonusExFilterEnabled.checked) return false;
+    const ids = bonusRollAt(target, index);
+    return rowCriteria.isMax
+      ? bonusRollIsMaxed(ids)
+      : Array.from(ids).filter((id) => EX_BONUS_IDS.has(id)).length >= rowCriteria.minimum;
+  };
+  if (bonusExFilterEnabled.checked && comparisonRollSets.some(matchesTarget)) {
+    row.classList.add("prediction-match");
+  }
   row.append(offsetCell, createSavedStateCell("bonus", index + 1, true));
 
   for (const target of comparisonRollSets) {
@@ -3565,6 +3678,10 @@ function createComparisonRow(index) {
     const bonusSet = document.createElement("div");
     const roll = bonusRollAt(target, index);
     bonusSet.className = "comparison-bonus-set";
+    if (matchesTarget(target)) {
+      bonusSet.classList.add("ex-goal-hit");
+      cell.classList.add("ex-goal-hit");
+    }
     for (const bonusId of roll) {
       const tag = document.createElement("span");
       tag.className = `bonus-tag compact ${bonusClassName(bonusId)}${EX_BONUS_IDS.has(bonusId) ? " ex" : ""}`;
