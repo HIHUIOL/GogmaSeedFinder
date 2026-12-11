@@ -911,3 +911,161 @@ export function propagationLowerBound({
     proven: bound !== null,
   };
 }
+
+/** 候选占用的位置。lock 占 a 和 b，direct 占 a，preset 只占 b。 */
+function positionsOf(option) {
+  if (option.a === null || option.a === undefined) return [option.b];
+  if (option.a === option.b) return [option.b];
+  return [option.a, option.b];
+}
+
+/**
+ * 校验一份方案是否合法：位置互斥、每把武器都有候选。
+ * 只读 work，不依赖任何增量维护的状态。
+ */
+export function validatePlan({ optionsByWeapon, picks, baseCounter }) {
+  const used = new Set();
+  const n = optionsByWeapon.length;
+  for (let i = 0; i < n; i += 1) {
+    const k = picks[i];
+    if (k === null || k === undefined || k < 0) return { ok: false, reason: `武器 ${i} 未分配` };
+    const option = optionsByWeapon[i][k];
+    if (!option) return { ok: false, reason: `武器 ${i} 的候选 ${k} 不存在` };
+    for (const p of positionsOf(option)) {
+      if (used.has(p)) return { ok: false, reason: `位置 ${p} 重复占用` };
+      used.add(p);
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * 单点改选。
+ *
+ * 实测在完整候选集上没有改进空间：卡在最大值的武器，其早期候选全部落在
+ * 同一个锁定点上（同一属性的武器共享锚点），抢先只能靠另一把让位，
+ * 而对方同样需要那个位置。所以这里只作为合法性工具保留，不进默认路径。
+ *
+ * 只给「卡在当前最大完成位置」的武器换一个更早的候选，绝不搬动别人。
+ * 冲突判断每次都从 work 现场扫，不维护 used，避免状态不同步。
+ * 只接受严格改善，且接受前整份校验合法。
+ */
+export function singlePointImprove({
+  optionsByWeapon, picks, baseCounter,
+  deadline = Date.now() + 3000,
+  shouldCancel = () => false,
+}) {
+  const n = optionsByWeapon.length;
+  const work = picks.slice();
+
+  const conflictsWithOthers = (i, option) => {
+    const wants = positionsOf(option);
+    for (let j = 0; j < n; j += 1) {
+      if (j === i) continue;
+      const k = work[j];
+      if (k === null || k === undefined) continue;
+      const chosen = optionsByWeapon[j][k];
+      if (!chosen) continue;
+      const theirs = positionsOf(chosen);
+      if (theirs.some((p) => wants.includes(p))) return true;
+    }
+    return false;
+  };
+
+  const maxFinish = () => {
+    let worst = baseCounter - 1;
+    for (let i = 0; i < n; i += 1) {
+      const k = work[i];
+      if (k === null || k === undefined) return Infinity;
+      const b = optionsByWeapon[i][k].b;
+      if (b > worst) worst = b;
+    }
+    return worst;
+  };
+
+  let best = maxFinish();
+  if (!Number.isFinite(best)) return { picks: work, totalAt: null, moves: 0, valid: false };
+  let moves = 0;
+
+  while (Date.now() < deadline && !shouldCancel()) {
+    let improved = false;
+
+    for (let i = 0; i < n; i += 1) {
+      const currentK = work[i];
+      if (currentK === null || currentK === undefined) continue;
+      const currentB = optionsByWeapon[i][currentK].b;
+      if (currentB !== best) continue;          // 只动卡住上限的那几把
+
+      for (let k = 0; k < currentK; k += 1) {
+        const candidate = optionsByWeapon[i][k];
+        if (candidate.b >= currentB) break;      // 候选按 b 升序，后面的不用看了
+
+        // 情况一：位置是空的，直接换
+        if (!conflictsWithOthers(i, candidate)) {
+          work[i] = k;
+          const now = maxFinish();
+          if (now < best && validatePlan({ optionsByWeapon, picks: work, baseCounter }).ok) {
+            best = now;
+            moves += 1;
+            improved = true;
+          } else {
+            work[i] = currentK;
+          }
+          break;
+        }
+
+        // 情况二：位置被一把武器占着，让它挪到自己的其它候选（只挪一层，不递归）
+        const wants = positionsOf(candidate);
+        const blockers = [];
+        for (let j = 0; j < n; j += 1) {
+          if (j === i) continue;
+          const kj = work[j];
+          if (kj === null || kj === undefined) continue;
+          if (positionsOf(optionsByWeapon[j][kj]).some((p) => wants.includes(p))) blockers.push(j);
+        }
+        if (blockers.length !== 1) continue;
+
+        const j = blockers[0];
+        const oldJ = work[j];
+        const oldJB = optionsByWeapon[j][oldJ].b;
+        let moved = false;
+        for (let ll = 0; ll < optionsByWeapon[j].length; ll += 1) {
+          if (ll === oldJ) continue;
+          const altJ = optionsByWeapon[j][ll];
+          if (altJ.b > oldJB) continue;                 // 别把别人推得更晚
+          const posJ = positionsOf(altJ);
+          if (posJ.some((p) => wants.includes(p))) continue;
+          let clash = false;
+          for (let m = 0; m < n; m += 1) {
+            if (m === j || m === i) continue;
+            const km = work[m];
+            if (km === null || km === undefined) continue;
+            if (positionsOf(optionsByWeapon[m][km]).some((p) => posJ.includes(p))) { clash = true; break; }
+          }
+          if (clash) continue;
+
+          work[j] = ll;
+          work[i] = k;
+          const now = maxFinish();
+          if (now < best && validatePlan({ optionsByWeapon, picks: work, baseCounter }).ok) {
+            best = now;
+            moves += 1;
+            improved = true;
+            moved = true;
+          } else {
+            work[j] = oldJ;
+            work[i] = currentK;
+          }
+          break;
+        }
+        if (moved || improved) break;
+      }
+      if (improved) break;
+    }
+
+    if (!improved) break;
+  }
+
+  const valid = validatePlan({ optionsByWeapon, picks: work, baseCounter }).ok;
+  return { picks: work, totalAt: Number.isFinite(best) ? best + 1 : null, moves, valid };
+}
