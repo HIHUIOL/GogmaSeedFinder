@@ -786,7 +786,13 @@ export function solveOptimal({
 
   const attrLb = attributeLowerBound({ optionsByWeapon: usable, targets, baseCounter });
   const matchLb = matchingLowerBound({ optionsByWeapon: usable, baseCounter });
-  const lowerBound = Math.max(attrLb.lowerBound ?? -Infinity, matchLb.lowerBound ?? -Infinity);
+  // 锚点下界最紧：它保留了「同属性武器必须用不同锁定点」这条约束
+  const anchorLb = anchorLowerBound({ optionsByWeapon: usable, targets, baseCounter });
+  const lowerBound = Math.max(
+    attrLb.lowerBound ?? -Infinity,
+    matchLb.lowerBound ?? -Infinity,
+    anchorLb.lowerBound ?? -Infinity,
+  );
 
   let best = greedy.totalAt;
   let picks = greedy.picks;
@@ -834,6 +840,7 @@ export function solveOptimal({
     picks,
     attributeLowerBound: attrLb.lowerBound,
     matchingLowerBound: matchLb.lowerBound,
+    anchorLowerBound: anchorLb.lowerBound,
   };
 }
 
@@ -1068,4 +1075,62 @@ export function singlePointImprove({
 
   const valid = validatePlan({ optionsByWeapon, picks: work, baseCounter }).ok;
   return { picks: work, totalAt: Number.isFinite(best) ? best + 1 : null, moves, valid };
+}
+
+/**
+ * 锚点下界。
+ *
+ * 同属性武器的锁定位置（a）也必须互不重复，所以 k 把武器至少要占用
+ * k 个不同的锚点。按锚点排序后，最乐观的情况就是它们正好用掉前 k 个，
+ * 此时完成时间由「这 k 个锚点里最晚的那个锚点所能达到的最早完成位置」决定。
+ *
+ * 只看完成位置的下界会漏掉这条约束，因此这里补上。
+ * 因为允许跨属性共享锚点（比现实更松），所以仍然是安全的下界。
+ */
+export function anchorLowerBound({ optionsByWeapon, targets, baseCounter }) {
+  const groups = new Map();
+  for (let i = 0; i < targets.length; i += 1) {
+    const t = targets[i];
+    const key = `${t.weaponType}_${t.attributeForce}_${t.hasLayout ? "p" : "n"}_${(t.goalIds ?? []).join(",")}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  }
+
+  const detail = [];
+  let lb = baseCounter;
+
+  for (const [key, indices] of groups) {
+    const need = indices.length;
+    const options = optionsByWeapon[indices[0]] ?? [];
+
+    // 锚点 -> 该锚点下最早的完成位置
+    const byAnchor = new Map();
+    for (const option of options) {
+      const anchor = option.a;
+      if (anchor === null || anchor === undefined) continue;   // preset 不占锚点
+      const prev = byAnchor.get(anchor);
+      if (prev === undefined || option.b < prev) byAnchor.set(anchor, option.b);
+    }
+    if (byAnchor.size < need) {
+      // 锚点不够，说明这条路走不通，交给别的下界
+      return { lowerBound: null, proven: false, detail, reason: `${key} 锚点不足` };
+    }
+
+    // 关键：要按「该锚点能达到的最早完成位置」排序，而不是按锚点位置排序。
+    // k 把武器必须占 k 个不同锚点，各自贡献一个完成位置，
+    // 所以最乐观也躲不过第 k 小的那个锚点最小完成位置。
+    const anchors = [...byAnchor.entries()].sort((x, y) => x[1] - y[1]);
+    const kthB = anchors[need - 1][1];
+    detail.push({
+      key,
+      count: need,
+      anchors: anchors.length,
+      kthAnchor: anchors[need - 1][0],
+      kthFinish: kthB,
+      firstAnchors: anchors.slice(0, Math.min(need + 2, 8)).map(([a, b]) => `${a}->${b}`),
+    });
+    if (kthB + 1 > lb) lb = kthB + 1;
+  }
+
+  return { lowerBound: lb, proven: true, detail };
 }
