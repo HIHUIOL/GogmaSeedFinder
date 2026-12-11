@@ -21,6 +21,8 @@ import {
   sameCategoryProfile,
   solveGlobalOptimal,
 } from "./fastest-max.js";
+import { solveExactAStar } from "./fastest-exact.js";
+import { solveByAssignment, solveOptimal, branchAndBound, attributeLowerBound, matchingLowerBound } from "./fastest-assign.js";
 
 const WEAPON_TYPES = [
   [0, "大剣"],
@@ -496,6 +498,12 @@ const fastestTabState = setupFastestTab({
   sameCategoryProfile,
   layoutOf,
   solveGlobalOptimal,
+  solveExactAStar,
+  solveByAssignment,
+  solveOptimal,
+  branchAndBound,
+  attributeLowerBound,
+  matchingLowerBound,
   state: () => saveState,
   wasm: {
     ensureReady: async () => { await ensurePredictionWasm(); },
@@ -944,10 +952,19 @@ function normalizeFastestTargets(raw) {
       goalIds: Array.isArray(entry.goalIds)
         ? entry.goalIds.filter((id) => Number.isSafeInteger(id)).slice(0, 5)
         : [],
+      // すでに目標の構成を持っている weapon は、その系統の並びも保存する。
+      hasLayout: entry.hasLayout === true,
+      layout: Array.isArray(entry.layout) && entry.layout.length === 5
+        ? entry.layout.map((value) => (Number.isSafeInteger(value) && value >= 0 && value <= 3 ? value : null))
+        : null,
     }))
     .filter((entry) => Number.isSafeInteger(entry.weaponType)
       && Number.isSafeInteger(entry.attributeForce)
-      && entry.goalIds.length === 5);
+      && entry.goalIds.length === 5)
+    // 系統の指定が欠けているものは通常の武器として扱う。
+    .map((entry) => (entry.hasLayout && (!entry.layout || entry.layout.includes(null))
+      ? { ...entry, hasLayout: false, layout: null }
+      : entry));
 }
 
 function normalizeFastestSettings(raw) {

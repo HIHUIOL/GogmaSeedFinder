@@ -100,25 +100,37 @@ export async function solveGlobalOptimal({
     const key = `${target.weaponType}_${target.attributeForce}_${target.goalIds.join(",")}|${from}`;
     if (lockCache.has(key)) return lockCache.get(key);
     const goal = goals.get(target);
-    let result = null;
+    // 最初の構成一致だけで決めず、複数の候補について
+    // 「その位置で確保してから洗い切るまでの合計」を比べる。
+    // 並び順が違うと洗い上がりが大きく変わるため、最初の1つに固定すると損をする。
+    let best = null;
     outer: for (let offset = 0; offset < horizon; offset += CHUNK) {
       const span = Math.min(CHUNK, horizon - offset);
       const rolls = resetRolls({ target, counter: from + offset, count: span });
       for (let i = 0; i < span; i += 1) {
         const ids = at(rolls, i);
         const steps = offset + i + 1;
+        // ここより後で見つかる解は、少なくとも steps 歩必要なので打ち切れる。
+        if (best && best.total <= steps) break outer;
         if (matchesGoalMultiset(ids, goal.counts)) {
-          result = { kind: "direct", steps, ids, to: from + steps };
+          best = { kind: "direct", steps, ids, to: from + steps, total: steps };
           break outer;
         }
-        if (sameCategoryProfile(ids, goal.profile)) {
-          result = { kind: "lock", steps, ids, layout: layoutOf(ids), to: from + steps };
-          break outer;
+        if (!sameCategoryProfile(ids, goal.profile)) continue;
+        const layout = layoutOf(ids);
+        const keep = findKeep(target, from + steps, layout);
+        if (!keep) continue;
+        const total = steps + keep.steps;
+        if (!best || total < best.total) {
+          best = {
+            kind: "lock", steps, ids, layout, to: from + steps,
+            keepSteps: keep.steps, keepIds: keep.ids, total,
+          };
         }
       }
     }
-    lockCache.set(key, result);
-    return result;
+    lockCache.set(key, best);
+    return best;
   }
 
   function findKeep(target, from, layout) {
@@ -143,10 +155,18 @@ export async function solveGlobalOptimal({
   }
 
   // ---- 初期上界：素直な直列方式で早めに良い手を作る ----
+  // すでに構成を持つ武器は、リセットを挟まず最初に洗ってしまえる。
   function greedySerial(order) {
     let position = baseCounter;
     const plan = [];
-    for (const target of order) {
+    const preset = order.filter((t) => t.hasLayout && Array.isArray(t.layout));
+    for (const target of preset) {
+      const keep = findKeep(target, position, target.layout);
+      if (!keep) return null;
+      plan.push({ kind: "keep", target, from: position, to: keep.to, ids: keep.ids, layout: target.layout, preset: true });
+      position = keep.to;
+    }
+    for (const target of order.filter((t) => !preset.includes(t))) {
       const lock = findLock(target, position);
       if (!lock) return null;
       if (lock.kind === "direct") {
@@ -168,7 +188,13 @@ export async function solveGlobalOptimal({
     let position = baseCounter;
     const plan = [];
     const locked = [];
-    const pending = [...targets];
+    const pending = targets.filter((t) => !(t.hasLayout && Array.isArray(t.layout)));
+    // すでに構成を持つ武器は最初から確保済みとして扱う。
+    for (const target of targets) {
+      if (target.hasLayout && Array.isArray(target.layout)) {
+        locked.push({ target, layout: [...target.layout], lockFrom: baseCounter, preset: true });
+      }
+    }
     while (pending.length > 0) {
       let pick = -1;
       let pickLock = null;
@@ -198,7 +224,7 @@ export async function solveGlobalOptimal({
       }
       if (pick === -1) return null;
       const item = locked.splice(pick, 1)[0];
-      plan.push({ kind: "keep", target: item.target, from: position, to: pickKeep.to, ids: pickKeep.ids, layout: item.layout, lockFrom: item.lockFrom });
+      plan.push({ kind: "keep", target: item.target, from: position, to: pickKeep.to, ids: pickKeep.ids, layout: item.layout, lockFrom: item.lockFrom, preset: item.preset });
       position = pickKeep.to;
     }
     return { totalAt: position, plan };
@@ -238,12 +264,20 @@ export async function solveGlobalOptimal({
     const lower = position + remaining.length * 2 + locked.length;
     if (lower >= (best?.totalAt ?? Infinity)) return;
 
+    // すでに構成を持っていても、その並びが最速とは限らない。
+    // 並びを捨てて引き直したほうが早く洗い切れる場合があるので、その分岐も試す。
+    for (let i = 0; i < locked.length; i += 1) {
+      const item = locked[i];
+      if (!item.preset) continue;
+      await dfs(position, locked.filter((_, j) => j !== i), [...remaining, item.target], plan);
+    }
+
     // B を先に試す：所要が短く、早く完成するため上界が縮みやすい。
     for (let i = 0; i < locked.length; i += 1) {
       const item = locked[i];
       const keep = findKeep(item.target, position, item.layout);
       if (!keep) continue;
-      plan.push({ kind: "keep", target: item.target, from: position, to: keep.to, ids: keep.ids, layout: item.layout, lockFrom: item.lockFrom });
+      plan.push({ kind: "keep", target: item.target, from: position, to: keep.to, ids: keep.ids, layout: item.layout, lockFrom: item.lockFrom, preset: item.preset === true });
       await dfs(keep.to, locked.filter((_, j) => j !== i), remaining, plan);
       plan.pop();
     }
@@ -265,13 +299,34 @@ export async function solveGlobalOptimal({
     }
   }
 
+  // すでに目標の系統構成を持っている武器は、リセット不要でいきなり洗える。
+  const presetLocked = [];
+  const needsLock = [];
+  for (const target of targets) {
+    if (target.hasLayout && Array.isArray(target.layout) && target.layout.length === 5) {
+      presetLocked.push({ target, layout: [...target.layout], lockFrom: baseCounter, preset: true });
+    } else {
+      needsLock.push(target);
+    }
+  }
+
   try {
-    await dfs(baseCounter, [], [...targets], []);
+    await dfs(baseCounter, presetLocked, needsLock, []);
   } catch (error) {
     if (error !== CANCEL) throw error;
   }
 
   await onProgress?.({ phase: "done", nodes, outOfTime, totalAt: best?.totalAt ?? null });
   if (!best) return null;
-  return { totalAt: best.totalAt, plan: best.plan, nodes, outOfTime };
+  // 渲染層と共通の形に揃える：{kind, target, at, ids, layout}
+  // step.to は「その操作を終えた直後の位置」なので、
+  // 実際に使った位置（to - 1）に揃える。分配モデルと表現を一致させる。
+  const normalized = best.plan.map((step) => ({
+    kind: step.kind,
+    target: step.target,
+    at: step.to - 1,
+    ids: step.ids,
+    layout: step.layout ?? null,
+  }));
+  return { totalAt: best.totalAt, plan: normalized, nodes, outOfTime };
 }

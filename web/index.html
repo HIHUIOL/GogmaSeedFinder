@@ -536,6 +536,12 @@
             </div>
             <p class="fastest-goal-caption">目標の5枠（順序は問いません。この構成が出れば達成）</p>
             <div id="fastest-goal-grid" class="prediction-filter-grid"></div>
+            <div class="fastest-preset">
+              <label class="checkbox-label"><input id="fastest-has-layout" type="checkbox" /><span>すでに目標の構成を持っている（リセット不要）</span></label>
+              <p class="fastest-preset-note">ゲーム内で既にこの5系統が出ている武器は、いまの位置から「同じ構成で再復元」だけで済みます。系統の並び順を指定してください。</p>
+              <div id="fastest-layout-grid" class="prediction-filter-grid" hidden></div>
+              <p id="fastest-preset-error" class="error" role="alert" hidden></p>
+            </div>
             <div class="comparison-actions">
               <button id="add-fastest-target" class="secondary small-button" type="button">この組み合わせを登録</button>
               <button id="clear-fastest-targets" class="text-button" type="button">登録をすべて削除</button>
@@ -547,6 +553,10 @@
           <section class="fastest-settings" aria-labelledby="fastest-settings-title">
             <div><h3 id="fastest-settings-title">探索范围</h3><p>当前计数器往后看多少次。范围越大越慢，但更可能找到更快的手顺。</p></div>
             <p class="fastest-settings-note">範囲は自動です。目標が実機で成立する組み合わせであれば必ず見つかります。計算には少し時間がかかります。</p>
+            <div class="fastest-mode">
+              <label class="checkbox-label"><input id="fastest-exact-mode" type="checkbox" /><span>厳密モード（最適であることを証明する）</span></label>
+              <p class="fastest-mode-note">各カウンター位置を1本ずつ割り当てて全探索します。武器が少ないうちは最適解を証明できますが、多いと時間内に終わらず「未証明」になります。オフのときは高速な近似で、最適の保証はありません。</p>
+            </div>
             <div class="comparison-actions">
               <button id="run-fastest" class="primary" type="button">最速手順を計算</button>
               <button id="cancel-fastest" class="secondary small-button" type="button" hidden>中止</button>
@@ -560,6 +570,7 @@
               <div><p class="step">PLAN</p><h3 id="fastest-result-title">最速手順</h3></div>
               <p id="fastest-total" class="status-pill">—</p>
             </div>
+            <p id="fastest-proof" class="status-pill fastest-proof-badge" hidden></p>
             <ol id="fastest-steps" class="fastest-steps"></ol>
             <p class="adoption-note">表示される「復元」「同じ構成で再復元」の回数は、いまの地点からの累計です。ゲーム内でその通りに進めてください。</p>
           </section>

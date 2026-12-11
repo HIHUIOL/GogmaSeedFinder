@@ -90,6 +90,18 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "厳密モード（最適であることを証明する）": ["Exact mode (prove optimality)", "嚴謹模式（證明最佳）", "严谨模式（证明最优）"],
+  "各カウンター位置を1本ずつ割り当てて全探索します。武器が少ないうちは最適解を証明できますが、多いと時間内に終わらず「未証明」になります。オフのときは高速な近似で、最適の保証はありません。": ["Searches every counter position assigned to one weapon at a time. With few weapons the optimum is proven; with many it may not finish and stays unproven. Off uses a fast approximation with no optimality guarantee.", "每個計數器位置只分配給一把武器並全搜尋。武器少時能證明最佳；武器多時可能跑不完而標為未證明。關閉時使用快速近似，不保證最佳。", "每个计数器位置只分配给一把武器并全搜索。武器少时能证明最优；武器多时可能跑不完而标为未证明。关闭时使用快速近似，不保证最优。"],
+  "厳密モードで最適性を確認しています": ["Checking optimality in exact mode", "正在嚴謹模式中確認最佳性", "正在严谨模式中确认最优性"],
+  "最適であることを証明済み": ["Proven optimal", "已證明最佳", "已证明最优"],
+  "時間切れ：最適の証明なし": ["Timed out: not proven optimal", "逾時：未證明最佳", "超时：未证明最优"],
+  "すでに目標の構成を持っている（リセット不要）": ["Already has the target layout (no reset needed)", "已經有目標構成（不需重置）", "已经有目标构成（不需重置）"],
+  "ゲーム内で既にこの5系統が出ている武器は、いまの位置から「同じ構成で再復元」だけで済みます。系統の並び順を指定してください。": ["If the weapon already shows these five categories, you only need Keep Bonuses from the current position. Specify the slot order.", "遊戲中已經出現這 5 個系統的武器，只要從目前位置「保留構成再復原」即可。請指定系統的排列順序。", "游戏中已经出现这 5 个系统的武器，只要从当前位置「保留构成再复原」即可。请指定系统的排列顺序。"],
+  "系統を選択": ["Select category", "選擇系統", "选择系统"],
+  "系統の並びを5枠すべて選んでください。": ["Select all five categories.", "請選滿 5 格的系統排列。", "请选满 5 格的系统排列。"],
+  "系統の並びが目標の構成と一致しません。": ["The slot order does not match the goal composition.", "系統排列與目標構成不一致。", "系统排列与目标构成不一致。"],
+  "構成あり": ["Has layout", "已有構成", "已有构成"],
+  "すでにこの構成を持っているので、リセットは不要です。": ["This weapon already has the layout, so no reset is needed.", "此武器已有此構成，不需重置。", "此武器已有此构成，不需重置。"],
   "構成を探しています": ["Searching for a layout", "正在寻找构成", "正在寻找构成"],
   "洗い切りを計算しています": ["Calculating reroll", "正在计算洗完等级", "正在计算洗完等级"],
   "手順を比較しています": ["Comparing plans", "正在比较步骤", "正在比较步骤"],

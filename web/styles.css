@@ -3779,3 +3779,53 @@ button:disabled {
 .fastest-step-keep .fastest-step-range {
   color: var(--gold-bright);
 }
+
+/* 08：すでに構成を持っている武器の指定欄 */
+.fastest-preset {
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border: 1px dashed #3d3f36;
+  border-radius: 12px;
+}
+
+.fastest-preset-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.fastest-preset #fastest-layout-grid {
+  margin-top: 10px;
+}
+
+.fastest-chip-preset {
+  padding: 1px 6px;
+  border: 1px solid rgb(214 179 92 / 50%);
+  border-radius: 999px;
+  color: var(--gold-bright);
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+
+/* 08：厳密モードの証明バッジ */
+.fastest-proof-badge {
+  margin: 6px 0 10px;
+  font-size: 0.7rem;
+}
+
+.fastest-proof-unproven {
+  border-color: #8a6a3a;
+  color: #d8b06a;
+}
+
+.fastest-mode {
+  margin: 12px 0 4px;
+}
+
+.fastest-mode-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
