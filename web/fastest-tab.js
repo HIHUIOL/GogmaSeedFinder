@@ -403,8 +403,11 @@ export function setupFastestTab(ctx) {
         }),
         horizon: 20000,
         keepWindow: 900,
-        limit: 200,
-        deadline: Date.now() + 12000,
+        // 厳密モードでは候補を削らずに全部使う（遅いが最適性を主張できる）。
+        // 通常モードは各確保位置 2 個までに絞って速く返す。
+        perLockCap: useExact ? 32 : 2,
+        totalCap: useExact ? 4000 : 600,
+        deadline: Date.now() + (useExact ? 20000 : 8000),
         shouldCancel: () => cancelRequested,
       });
       // 位置が足りず割り当てられない武器が残ったら失敗として扱う
@@ -433,7 +436,23 @@ export function setupFastestTab(ctx) {
             lower: solved.lowerBound,
           };
           if (bb.totalAt !== null && bb.totalAt < solved.totalAt) {
-            solved = { ...solved, totalAt: bb.totalAt };
+            // 光改数字会和下面的步骤清单对不上，必须连方案一起换
+            const rebuilt = solveOptimal({
+              targets: targets.map((target) => ({ ...target })),
+              baseCounter,
+              resetRolls: ({ target, counter, count }) => wasm.resetRolls({
+                baseSeed, target, counter, count,
+              }),
+              keepRolls: ({ target, counter, layout, count }) => wasm.keepRolls({
+                baseSeed, target, counter, layout, count,
+              }),
+              horizon: 20000,
+              keepWindow: 900,
+              deadline: Date.now() + 12000,
+              shouldCancel: () => cancelRequested,
+            });
+            if (rebuilt && rebuilt.totalAt === bb.totalAt) solved = rebuilt;
+            else solved = { ...solved, totalAt: bb.totalAt, stalePlan: true };
           }
         }
       }

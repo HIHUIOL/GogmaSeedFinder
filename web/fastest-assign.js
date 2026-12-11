@@ -44,7 +44,8 @@ const B_PER_LOCK = 4;
  */
 export function listFinishOptions({
   target, baseCounter, resetRolls, keepRolls,
-  horizon = 3000, keepWindow = 900, limit = 60,
+  horizon = 3000, keepWindow = 900,
+  perLockCap = 2, totalCap = 600,
 }) {
   const at = (buf, off) => Array.from(buf.slice(off * 5, off * 5 + 5));
   const goalCounts = new Map();
@@ -90,6 +91,8 @@ export function listFinishOptions({
 
   const options = [];
   const seen = new Set();
+  // 只要有任何一处被上限截断，候选集合就不完整，就不能用来声称最优。
+  let truncated = false;
   const push = (option) => {
     const key = `${option.a}:${option.b}`;
     if (seen.has(key)) return;
@@ -108,7 +111,7 @@ export function listFinishOptions({
         span,
       );
       let keptCount = 0;
-      for (let k = 0; k < span && keptCount < B_PER_LOCK; k += 1) {
+      for (let k = 0; k < span; k += 1) {
         const kept = at(keepBuf, k);
         if (!kept.every((id, slot) => categoryOf(id) === layout[slot])) continue;
         if (!matches(kept)) continue;
@@ -117,6 +120,7 @@ export function listFinishOptions({
           lockIds: null, keepIds: kept, kind: KIND_PRESET,
         });
         keptCount += 1;
+        if (keptCount >= perLockCap) { truncated = true; break; }
       }
     } catch {
       // この並びは実現できない
@@ -130,7 +134,8 @@ export function listFinishOptions({
       horizon,
     );
   } catch {
-    return [];
+    // 预测器直接失败，当作这把武器没有任何可行完成点
+    return { options: [], truncated: true };
   }
 
   for (let i = 0; i < horizon; i += 1) {
@@ -140,7 +145,7 @@ export function listFinishOptions({
     // A 一步到位：只占这一个位置
     if (matches(ids)) {
       push({ a, b: a, layout: null, lockIds: ids, keepIds: ids, kind: KIND_DIRECT });
-      if (options.length >= limit * 2) break;
+      if (options.length >= totalCap) { truncated = true; break; }
       continue;
     }
     if (!profileMatches(ids)) continue;
@@ -156,19 +161,23 @@ export function listFinishOptions({
     } catch {
       continue;
     }
+    // 同一个锁定点下的洗满位置可能有很多个，都要留着：
+    // 最早的被别的武器占了，还得能退到后面的。
+    let tookForThisLock = 0;
     for (let k = 0; k < span; k += 1) {
       const kept = at(keepBuf, k);
       if (!kept.every((id, slot) => categoryOf(id) === layout[slot])) continue;
       if (!matches(kept)) continue;
-      // 同一个锁定点只取最早的洗满位置，后面的没有意义
       push({ a, b: a + 1 + k, layout, lockIds: ids, keepIds: kept, kind: KIND_LOCK });
-      break;
+      tookForThisLock += 1;
+      if (tookForThisLock >= perLockCap) { truncated = true; break; }
     }
-    if (options.length >= limit * 2) break;
+    if (options.length >= totalCap) { truncated = true; break; }
   }
 
   options.sort((x, y) => x.b - y.b || x.a - y.a);
-  return options.slice(0, limit);
+  // 不再截断：截断会悄悄丢掉真正最优的候选。
+  return { options, truncated };
 }
 
 /**
@@ -286,7 +295,8 @@ export function assignPositions({
  */
 export function solveByAssignment({
   targets, baseCounter, resetRolls, keepRolls,
-  horizon = 20000, keepWindow = 900, limit = 200,
+  horizon = 20000, keepWindow = 900,
+  perLockCap = 2, totalCap = 600,
   optionCache = null, deadline = Date.now() + 8000,
   shouldCancel = () => false,
 }) {
@@ -295,13 +305,15 @@ export function solveByAssignment({
     const key = `${target.weaponType}_${target.attributeForce}_${target.goalIds.join(",")}`;
     if (!cache.has(key)) {
       cache.set(key, listFinishOptions({
-        target, baseCounter, resetRolls, keepRolls, horizon, keepWindow, limit,
+        target, baseCounter, resetRolls, keepRolls, horizon, keepWindow, perLockCap, totalCap,
       }));
     }
     return cache.get(key);
   };
 
-  const optionsByWeapon = targets.map(listFor);
+  const listed = targets.map(listFor);
+  const optionsByWeapon = listed.map((x) => x.options);
+  const anyTruncated = listed.some((x) => x.truncated);
   const assignment = assignPositions({
     optionsByWeapon, baseCounter, deadline, shouldCancel,
   });
@@ -339,6 +351,7 @@ export function solveByAssignment({
     proven: assignment.proven,
     optionsByWeapon,
     picks: assignment.picks,
+    truncated: anyTruncated,
   };
 }
 
@@ -738,7 +751,8 @@ function buildPlan({ optionsByWeapon, picks, targets }) {
  */
 export function solveOptimal({
   targets, baseCounter, resetRolls, keepRolls,
-  horizon = 20000, keepWindow = 900, limit = 200,
+  horizon = 20000, keepWindow = 900,
+  perLockCap = 2, totalCap = 600,
   optionCache = null,
   deadline = Date.now() + 12000,
   shouldCancel = () => false,
@@ -748,13 +762,15 @@ export function solveOptimal({
     const key = `${target.weaponType}_${target.attributeForce}_${target.hasLayout ? "p" : "n"}_${(target.goalIds ?? []).join(",")}_${(target.layout ?? []).join("")}`;
     if (!cache.has(key)) {
       cache.set(key, listFinishOptions({
-        target, baseCounter, resetRolls, keepRolls, horizon, keepWindow, limit,
+        target, baseCounter, resetRolls, keepRolls, horizon, keepWindow, perLockCap, totalCap,
       }));
     }
     return cache.get(key);
   };
 
-  const optionsByWeapon = targets.map(listFor);
+  const listed = targets.map(listFor);
+  const optionsByWeapon = listed.map((x) => x.options);
+  const truncated = listed.some((x) => x.truncated);
   if (optionsByWeapon.some((l) => l.length === 0)) {
     return { totalAt: null, plan: null, proven: false, reason: "有武器没有任何可行完成点" };
   }
@@ -764,8 +780,12 @@ export function solveOptimal({
     return { totalAt: null, plan: null, proven: false, reason: "候选不足，无法完成分配" };
   }
 
-  const attrLb = attributeLowerBound({ optionsByWeapon, targets, baseCounter });
-  const matchLb = matchingLowerBound({ optionsByWeapon, baseCounter });
+  // 超过上界的候选不可能出现在更优解里，先剪掉再算下界，既快又不影响结论。
+  const pruned = optionsByWeapon.map((list) => list.filter((o) => o.b < greedy.totalAt));
+  const usable = pruned.some((l) => l.length === 0) ? optionsByWeapon : pruned;
+
+  const attrLb = attributeLowerBound({ optionsByWeapon: usable, targets, baseCounter });
+  const matchLb = matchingLowerBound({ optionsByWeapon: usable, baseCounter });
   const lowerBound = Math.max(attrLb.lowerBound ?? -Infinity, matchLb.lowerBound ?? -Infinity);
 
   let best = greedy.totalAt;
@@ -774,7 +794,7 @@ export function solveOptimal({
   if (!(Number.isFinite(lowerBound) && lowerBound >= best)) {
     // 上界还有空间，用二分阈值收紧
     const bisected = solveByBisection({
-      optionsByWeapon, baseCounter,
+      optionsByWeapon: usable, baseCounter,
       upperBound: best,
       lowerBound: Number.isFinite(lowerBound) ? lowerBound : null,
       deadline, shouldCancel,
@@ -785,9 +805,11 @@ export function solveOptimal({
     }
   }
 
-  const proven = Number.isFinite(lowerBound) && best === lowerBound;
+  // 候选被截断时下界不可信，不能声称最优
+  const proven = !truncated && Number.isFinite(lowerBound) && best === lowerBound;
   return {
     totalAt: best,
+    truncated,
     plan: buildPlan({ optionsByWeapon, picks, targets }),
     lowerBound: Number.isFinite(lowerBound) ? lowerBound : null,
     proven,
