@@ -842,6 +842,16 @@ export function solveOptimal({
     matchingLowerBound: matchLb.lowerBound,
     anchorLowerBound: anchorLb.lowerBound,
     anchorDetail: anchorLb.detail ?? [],
+    attributeDetail: attrLb.detail ?? [],
+    matchingDetail: matchLb.detail ?? null,
+    // 哪个下界顶到了全局下界，证书就按那个来源出证明
+    lowerBoundSource: (() => {
+      if (!Number.isFinite(lowerBound)) return null;
+      if (lowerBound === (anchorLb.lowerBound ?? -Infinity)) return "anchor";
+      if (lowerBound === (matchLb.lowerBound ?? -Infinity)) return "matching";
+      if (lowerBound === (attrLb.lowerBound ?? -Infinity)) return "attribute";
+      return null;
+    })(),
   };
 }
 
@@ -1139,6 +1149,44 @@ export function anchorLowerBound({ optionsByWeapon, targets, baseCounter }) {
   return { lowerBound: lb, proven: true, detail };
 }
 
+/** 按实际生效的下界来源组织证明内容。 */
+function buildProof(solved) {
+  const source = solved.lowerBoundSource;
+  if (source === "anchor") {
+    return {
+      type: "ANCHOR_CAPACITY",
+      // 每组的 k 把武器必须占 k 个不同锚点，第 k 小的最早完成位置即下界
+      groups: (solved.anchorDetail ?? []).map((g) => ({
+        weaponType: g.weaponType,
+        attributeForce: g.attributeForce,
+        required: g.required,
+        anchorCount: g.anchorCount,
+        kthAnchor: g.kthAnchor,
+        kthFinish: g.kthFinish,
+        topAnchors: g.topAnchors,
+      })),
+    };
+  }
+  if (source === "matching") {
+    return {
+      type: "FINISH_MATCHING",
+      // 前 N 个完成位置刚好能配上所有武器，前 N-1 个配不上
+      positionsUsed: solved.matchingDetail?.positionsUsed ?? null,
+      totalPositions: solved.matchingDetail?.totalPositions ?? null,
+      requiredFinish: solved.matchingDetail?.requiredFinish ?? null,
+    };
+  }
+  return {
+    type: "ATTRIBUTE_CAPACITY",
+    groups: (solved.attributeDetail ?? []).map((g) => ({
+      key: g.key,
+      required: g.count,
+      available: g.available,
+      requiredPoint: g.requiredPoint,
+    })),
+  };
+}
+
 /**
  * 生成可独立复核的证明证书。
  *
@@ -1153,21 +1201,7 @@ export function buildCertificate({ solved, targets, baseCounter, seed = null }) 
     lowerBound: solved.lowerBound ?? null,
     // 候选被截断时下界不成立，证书里明确写出来
     candidatesComplete: solved.truncated !== true,
-    proof: proven
-      ? {
-        type: "ANCHOR_CAPACITY",
-        // 每组的 k 把武器必须占 k 个不同锚点，第 k 小的最早完成位置即下界
-        groups: (solved.anchorDetail ?? []).map((g) => ({
-          weaponType: g.weaponType,
-          attributeForce: g.attributeForce,
-          required: g.required,
-          anchorCount: g.anchorCount,
-          kthAnchor: g.kthAnchor,
-          kthFinish: g.kthFinish,
-          topAnchors: g.topAnchors,
-        })),
-      }
-      : null,
+    proof: proven ? buildProof(solved) : null,
     plan: (solved.plan ?? []).map((p) => ({
       weapon: p.target?.label ?? null,
       kind: p.kind,
@@ -1188,11 +1222,18 @@ export function buildCertificate({ solved, targets, baseCounter, seed = null }) 
 }
 
 /**
- * 独立复核证书。不复用求解器的任何中间状态，只看证书内容。
+ * 独立复核证书。
+ *
+ * 不复用求解器的任何中间状态，只看证书内容。
+ *
+ * 两层可信度：
+ *   只给证书  → 能确认「给出的数据推导正确」，但无法确认数据本身有没有漏项；
+ *   附带预测器 → 重新枚举该组的全部锚点，确认列出的就是最早的那 k 个。
  */
-export function verifyCertificate(cert) {
+export function verifyCertificate(cert, { resetRolls = null, keepRolls = null } = {}) {
   const problems = [];
-  if (!cert || typeof cert !== "object") return { ok: false, problems: ["证书为空"] };
+  const notes = [];
+  if (!cert || typeof cert !== "object") return { ok: false, problems: ["证书为空"], notes };
 
   if (cert.status === "OPTIMAL") {
     if (!(Number.isFinite(cert.upperBound) && Number.isFinite(cert.lowerBound))) {
@@ -1203,17 +1244,52 @@ export function verifyCertificate(cert) {
     if (cert.candidatesComplete !== true) {
       problems.push("候选枚举不完整，不能声称最优");
     }
-    if (!cert.proof || cert.proof.type !== "ANCHOR_CAPACITY") {
-      problems.push("缺少锚点容量证明");
+
+    const proofType = cert.proof?.type;
+    if (proofType === "FINISH_MATCHING") {
+      // 完成位置匹配：第 N 个位置的完成时间就是下界
+      const rf = cert.proof.requiredFinish;
+      if (!Number.isFinite(rf)) problems.push("匹配证明缺少 requiredFinish");
+      else if (rf + 1 !== cert.lowerBound) {
+        problems.push(`匹配证明给出 ${rf + 1}，与下界 ${cert.lowerBound} 不符`);
+      }
+      if (!(cert.proof.positionsUsed >= 1)) problems.push("匹配证明缺少 positionsUsed");
+      if (Number.isFinite(cert.proof.totalPositions)
+        && cert.proof.totalPositions < cert.proof.positionsUsed) {
+        problems.push("匹配证明的位置总数小于实际用到的数量");
+      }
+    } else if (proofType === "ATTRIBUTE_CAPACITY") {
+      let tight = false;
+      const groups = cert.proof.groups ?? [];
+      for (const g of groups) {
+        if (!Number.isFinite(g.requiredPoint)) { problems.push(`属性 ${g.key}: 缺少该组下界`); continue; }
+        if (g.requiredPoint + 1 > cert.lowerBound) {
+          problems.push(`属性 ${g.key}: 该组下界 ${g.requiredPoint + 1} 超过全局下界`);
+        }
+        if (g.requiredPoint + 1 === cert.lowerBound) tight = true;
+        if (Number.isFinite(g.available) && g.available < g.required) {
+          problems.push(`属性 ${g.key}: 可用完成点少于需求`);
+        }
+      }
+      if (groups.length === 0) problems.push("证明里没有任何分组");
+      if (groups.length > 0 && !tight) problems.push(`没有任何分组达到 ${cert.lowerBound}`);
+    } else if (proofType !== "ANCHOR_CAPACITY") {
+      problems.push("缺少可识别的下界证明");
     } else {
       let tightGroup = false;
-      for (const group of cert.proof.groups ?? []) {
+      const groups = cert.proof.groups ?? [];
+      for (const group of groups) {
         const anchors = [...(group.topAnchors ?? [])];
         if (anchors.length < group.required) {
           problems.push(`属性 ${group.attributeForce}: 锚点数量不足 ${group.required}`);
           continue;
         }
-        // 必须按最早完成位置升序，且第 required 个就是声明的那一个
+        if (Number.isFinite(group.anchorCount) && group.anchorCount < group.required) {
+          problems.push(`属性 ${group.attributeForce}: 该组只有 ${group.anchorCount} 个锚点，少于需要的 ${group.required}`);
+        }
+        if (anchors.length !== group.required) {
+          problems.push(`属性 ${group.attributeForce}: 应列出恰好 ${group.required} 个锚点，实际 ${anchors.length} 个`);
+        }
         for (let i = 1; i < anchors.length; i += 1) {
           if (anchors[i].earliestFinish < anchors[i - 1].earliestFinish) {
             problems.push(`属性 ${group.attributeForce}: 锚点未按最早完成位置排序`);
@@ -1224,31 +1300,88 @@ export function verifyCertificate(cert) {
         if (kth.earliestFinish !== group.kthFinish) {
           problems.push(`属性 ${group.attributeForce}: 第 ${group.required} 个锚点的完成位置对不上`);
         }
-        // 每组各自给出一个下界，全局下界取其中最大，所以单组不能超过总下界
         if (kth.earliestFinish + 1 > cert.lowerBound) {
           problems.push(`属性 ${group.attributeForce}: 该组下界 ${kth.earliestFinish + 1} 超过全局下界 ${cert.lowerBound}`);
         }
         if (kth.earliestFinish + 1 === cert.lowerBound) tightGroup = true;
       }
-      const groups = cert.proof.groups ?? [];
       if (groups.length === 0) problems.push("证明里没有任何分组");
-      // 必须至少有一个组把下界顶到全局下界，否则这个下界没有依据
       if (groups.length > 0 && !tightGroup) {
         problems.push(`没有任何分组的下界达到 ${cert.lowerBound}，全局下界缺少依据`);
       }
     }
   }
 
-  if (cert.plan) {
-    const seen = new Set();
+  // ---- 方案本身 ----
+  if (Array.isArray(cert.plan) && cert.plan.length > 0) {
+    const seen = new Map();
     for (const step of cert.plan) {
-      const positions = step.kind === "keep" || step.kind === "direct" ? [step.at] : [step.at];
-      for (const p of positions) {
-        if (seen.has(p)) problems.push(`位置 ${p} 在方案里重复出现`);
-        seen.add(p);
+      if (!Number.isFinite(step.at)) { problems.push("方案里有位置不是数字"); continue; }
+      if (seen.has(step.at)) problems.push(`位置 ${step.at} 在方案里重复出现`);
+      else seen.set(step.at, step.weapon);
+    }
+    if (cert.status === "OPTIMAL") {
+      const maxAt = Math.max(...cert.plan.map((s) => s.at));
+      if (maxAt + 1 !== cert.upperBound) {
+        problems.push(`方案最大位置 ${maxAt}，加一应为 ${maxAt + 1}，但上界写的是 ${cert.upperBound}`);
+      }
+      // 每把武器至少要有一条记录
+      const weapons = new Set(cert.plan.map((s) => s.weapon));
+      const expected = cert.meta?.goals?.length;
+      if (Number.isFinite(expected) && weapons.size !== expected) {
+        problems.push(`方案覆盖 ${weapons.size} 把武器，应为 ${expected} 把`);
       }
     }
+  } else if (cert.status === "OPTIMAL") {
+    problems.push("声称最优但没有给出方案");
   }
 
-  return { ok: problems.length === 0, problems };
+  // ---- 可选：用预测器重算锚点，确认没有漏项 ----
+  if (cert.status === "OPTIMAL" && cert.proof?.type === "ANCHOR_CAPACITY"
+      && typeof resetRolls === "function" && typeof keepRolls === "function") {
+    for (const group of cert.proof?.groups ?? []) {
+      const goal = cert.meta?.goals?.find((g) => g.attributeForce === group.attributeForce && g.weaponType === group.weaponType);
+      if (!goal) { problems.push(`属性 ${group.attributeForce}: 找不到对应目标，无法重算`); continue; }
+      const target = {
+        weaponType: goal.weaponType,
+        attributeForce: goal.attributeForce,
+        goalIds: goal.goalIds,
+        hasLayout: goal.hasLayout,
+      };
+      let listed;
+      try {
+        listed = listFinishOptions({
+          target, baseCounter: cert.meta.baseCounter, resetRolls, keepRolls,
+          horizon: 20000, keepWindow: 900, perLockCap: 4096, totalCap: 400000,
+        });
+      } catch {
+        problems.push(`属性 ${group.attributeForce}: 重算候选失败`);
+        continue;
+      }
+      if (listed.truncated) { notes.push(`属性 ${group.attributeForce}: 重算时候选被截断，完整性只能部分确认`); }
+      const byAnchor = new Map();
+      for (const option of listed.options) {
+        if (option.a === null || option.a === undefined) continue;
+        const prev = byAnchor.get(option.a);
+        if (prev === undefined || option.b < prev) byAnchor.set(option.a, option.b);
+      }
+      const earliest = [...byAnchor.entries()].sort((x, y) => x[1] - y[1]);
+      if (earliest.length < group.required) {
+        problems.push(`属性 ${group.attributeForce}: 重算后锚点只有 ${earliest.length} 个`);
+        continue;
+      }
+      for (let i = 0; i < group.required; i += 1) {
+        const claimed = group.topAnchors[i];
+        const actual = earliest[i];
+        if (!claimed || claimed.position !== actual[0] || claimed.earliestFinish !== actual[1]) {
+          problems.push(`属性 ${group.attributeForce}: 第 ${i + 1} 个锚点与重算结果不符（证书 ${claimed?.position}->${claimed?.earliestFinish}，实测 ${actual[0]}->${actual[1]}）`);
+          break;
+        }
+      }
+    }
+  } else if (cert.status === "OPTIMAL") {
+    notes.push("未提供预测器，只能确认证书内部自洽，无法确认锚点是否漏项");
+  }
+
+  return { ok: problems.length === 0, problems, notes };
 }
