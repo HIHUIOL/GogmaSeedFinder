@@ -386,6 +386,18 @@ export function setupFastestTab(ctx) {
     progress.textContent = t("計算中") + "…";
     await new Promise((resolve) => setTimeout(resolve, 0));
 
+    // 予測器がまだ準備できていないと全候補が空になり「到達できません」になる
+    try {
+      await wasm.ensureReady();
+    } catch (error) {
+      showError(t("計算に失敗しました") + `: ${error instanceof Error ? error.message : error}`);
+      running = false;
+      runButton.disabled = false;
+      cancelButton.hidden = true;
+      progress.textContent = "";
+      return;
+    }
+
     let solved;
     let exactResult = null;
     const useExact = exactModeCheckbox?.checked === true;
@@ -411,8 +423,10 @@ export function setupFastestTab(ctx) {
         deadline: Date.now() + (useExact ? 20000 : 8000),
         shouldCancel: () => cancelRequested,
       });
-      // 位置が足りず割り当てられない武器が残ったら失敗として扱う
-      if (!solved || solved.assigned !== targets.length) solved = null;
+      // solveOptimal は「方案が作れなかった」ことを totalAt === null で示す
+      if (!solved || solved.totalAt === null || !Array.isArray(solved.plan) || solved.plan.length === 0) {
+        solved = null;
+      }
       // 証明書を添えておくと、あとから結果を独立に検算できる
       if (solved) {
         try {
@@ -482,11 +496,11 @@ export function setupFastestTab(ctx) {
     cancelButton.hidden = true;
 
     if (cancelRequested) {
-      progress.textContent = "中止しました。";
+      progress.textContent = t("中止しました。");
       return;
     }
     if (!solved) {
-      showError("指定した範囲では到達できませんでした。目標を見直すか、武器を減らして試してください。");
+      showError(t("指定した範囲では到達できませんでした。目標を見直すか、武器を減らして試してください。"));
       progress.textContent = "";
       return;
     }

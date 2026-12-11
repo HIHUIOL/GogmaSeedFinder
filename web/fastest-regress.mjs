@@ -76,6 +76,12 @@ for (const seed of SEEDS) {
 
       const candidates = (solved.optionsByWeapon ?? []).reduce((a, l) => a + l.length, 0);
 
+      // 复刻界面的成功判定：这里曾经用过一个不存在的字段，
+      // 导致求解明明成功、界面却显示「无法达成」。
+      const uiAccepted = !(!solved || solved.totalAt === null
+        || !Array.isArray(solved.plan) || solved.plan.length === 0);
+      if (!uiAccepted) problems.push(`${key} 界面判定为失败（totalAt=${solved?.totalAt}）`);
+
       const t1 = Date.now();
       let certOkHere = null;
       let firstProblem = null;
