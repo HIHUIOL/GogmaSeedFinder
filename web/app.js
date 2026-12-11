@@ -22,7 +22,7 @@ import {
   solveGlobalOptimal,
 } from "./fastest-max.js";
 import { solveExactAStar } from "./fastest-exact.js";
-import { solveByAssignment, solveOptimal, branchAndBound, attributeLowerBound, matchingLowerBound } from "./fastest-assign.js";
+import { solveByAssignment, solveOptimal, buildCertificate, verifyCertificate, branchAndBound, attributeLowerBound, matchingLowerBound } from "./fastest-assign.js";
 
 const WEAPON_TYPES = [
   [0, "大剣"],
@@ -501,6 +501,8 @@ const fastestTabState = setupFastestTab({
   solveExactAStar,
   solveByAssignment,
   solveOptimal,
+  buildCertificate,
+  verifyCertificate,
   branchAndBound,
   attributeLowerBound,
   matchingLowerBound,

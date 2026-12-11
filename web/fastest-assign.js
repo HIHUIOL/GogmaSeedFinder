@@ -841,6 +841,7 @@ export function solveOptimal({
     attributeLowerBound: attrLb.lowerBound,
     matchingLowerBound: matchLb.lowerBound,
     anchorLowerBound: anchorLb.lowerBound,
+    anchorDetail: anchorLb.detail ?? [],
   };
 }
 
@@ -1123,14 +1124,131 @@ export function anchorLowerBound({ optionsByWeapon, targets, baseCounter }) {
     const kthB = anchors[need - 1][1];
     detail.push({
       key,
-      count: need,
-      anchors: anchors.length,
+      weaponType: targets[indices[0]].weaponType,
+      attributeForce: targets[indices[0]].attributeForce,
+      required: need,
+      anchorCount: anchors.length,
       kthAnchor: anchors[need - 1][0],
       kthFinish: kthB,
-      firstAnchors: anchors.slice(0, Math.min(need + 2, 8)).map(([a, b]) => `${a}->${b}`),
+      // 前 k 个锚点是证明的核心，完整保留以便独立复核
+      topAnchors: anchors.slice(0, need).map(([a, b]) => ({ position: a, earliestFinish: b })),
     });
     if (kthB + 1 > lb) lb = kthB + 1;
   }
 
   return { lowerBound: lb, proven: true, detail };
+}
+
+/**
+ * 生成可独立复核的证明证书。
+ *
+ * 证书自包含：只看它就能判断「这个上界确实是最优」，不需要重跑求解器。
+ * 内容包括可行解的值、下界的来源与数据、以及候选枚举是否完整。
+ */
+export function buildCertificate({ solved, targets, baseCounter, seed = null }) {
+  const proven = solved.proven === true;
+  return {
+    status: proven ? "OPTIMAL" : "FEASIBLE",
+    upperBound: solved.totalAt,
+    lowerBound: solved.lowerBound ?? null,
+    // 候选被截断时下界不成立，证书里明确写出来
+    candidatesComplete: solved.truncated !== true,
+    proof: proven
+      ? {
+        type: "ANCHOR_CAPACITY",
+        // 每组的 k 把武器必须占 k 个不同锚点，第 k 小的最早完成位置即下界
+        groups: (solved.anchorDetail ?? []).map((g) => ({
+          weaponType: g.weaponType,
+          attributeForce: g.attributeForce,
+          required: g.required,
+          anchorCount: g.anchorCount,
+          kthAnchor: g.kthAnchor,
+          kthFinish: g.kthFinish,
+          topAnchors: g.topAnchors,
+        })),
+      }
+      : null,
+    plan: (solved.plan ?? []).map((p) => ({
+      weapon: p.target?.label ?? null,
+      kind: p.kind,
+      at: p.at,
+      layout: p.layout ?? null,
+    })),
+    meta: {
+      seed,
+      baseCounter,
+      goals: targets.map((t) => ({
+        weaponType: t.weaponType,
+        attributeForce: t.attributeForce,
+        goalIds: [...(t.goalIds ?? [])],
+        hasLayout: t.hasLayout === true,
+      })),
+    },
+  };
+}
+
+/**
+ * 独立复核证书。不复用求解器的任何中间状态，只看证书内容。
+ */
+export function verifyCertificate(cert) {
+  const problems = [];
+  if (!cert || typeof cert !== "object") return { ok: false, problems: ["证书为空"] };
+
+  if (cert.status === "OPTIMAL") {
+    if (!(Number.isFinite(cert.upperBound) && Number.isFinite(cert.lowerBound))) {
+      problems.push("上界或下界不是有效数字");
+    } else if (cert.lowerBound > cert.upperBound) {
+      problems.push(`下界 ${cert.lowerBound} 超过上界 ${cert.upperBound}`);
+    }
+    if (cert.candidatesComplete !== true) {
+      problems.push("候选枚举不完整，不能声称最优");
+    }
+    if (!cert.proof || cert.proof.type !== "ANCHOR_CAPACITY") {
+      problems.push("缺少锚点容量证明");
+    } else {
+      let tightGroup = false;
+      for (const group of cert.proof.groups ?? []) {
+        const anchors = [...(group.topAnchors ?? [])];
+        if (anchors.length < group.required) {
+          problems.push(`属性 ${group.attributeForce}: 锚点数量不足 ${group.required}`);
+          continue;
+        }
+        // 必须按最早完成位置升序，且第 required 个就是声明的那一个
+        for (let i = 1; i < anchors.length; i += 1) {
+          if (anchors[i].earliestFinish < anchors[i - 1].earliestFinish) {
+            problems.push(`属性 ${group.attributeForce}: 锚点未按最早完成位置排序`);
+            break;
+          }
+        }
+        const kth = anchors[group.required - 1];
+        if (kth.earliestFinish !== group.kthFinish) {
+          problems.push(`属性 ${group.attributeForce}: 第 ${group.required} 个锚点的完成位置对不上`);
+        }
+        // 每组各自给出一个下界，全局下界取其中最大，所以单组不能超过总下界
+        if (kth.earliestFinish + 1 > cert.lowerBound) {
+          problems.push(`属性 ${group.attributeForce}: 该组下界 ${kth.earliestFinish + 1} 超过全局下界 ${cert.lowerBound}`);
+        }
+        if (kth.earliestFinish + 1 === cert.lowerBound) tightGroup = true;
+      }
+      const groups = cert.proof.groups ?? [];
+      if (groups.length === 0) problems.push("证明里没有任何分组");
+      // 必须至少有一个组把下界顶到全局下界，否则这个下界没有依据
+      if (groups.length > 0 && !tightGroup) {
+        problems.push(`没有任何分组的下界达到 ${cert.lowerBound}，全局下界缺少依据`);
+      }
+    }
+  }
+
+  if (cert.plan) {
+    const seen = new Set();
+    for (const step of cert.plan) {
+      const positions = step.kind === "keep" || step.kind === "direct" ? [step.at] : [step.at];
+      for (const p of positions) {
+        if (seen.has(p)) problems.push(`位置 ${p} 在方案里重复出现`);
+        seen.add(p);
+      }
+    }
+  }
+
+  return { ok: problems.length === 0, problems };
 }

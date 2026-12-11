@@ -21,6 +21,7 @@ export function setupFastestTab(ctx) {
     solveExactAStar,
     solveByAssignment,
     solveOptimal,
+    buildCertificate,
     branchAndBound,
     attributeLowerBound,
     matchingLowerBound,
@@ -412,6 +413,17 @@ export function setupFastestTab(ctx) {
       });
       // 位置が足りず割り当てられない武器が残ったら失敗として扱う
       if (!solved || solved.assigned !== targets.length) solved = null;
+      // 証明書を添えておくと、あとから結果を独立に検算できる
+      if (solved) {
+        try {
+          solved.certificate = buildCertificate({
+            solved, targets, baseCounter, seed: baseSeed,
+          });
+        } catch {
+          solved.certificate = null;
+        }
+      }
+
       // 最適性は solveOptimal が下界と上界を突き合わせて判定済み。
       // 厳密モードでは、それが証明になっていない場合だけ分枝限定で追いかける。
       if (useExact && solved) {
