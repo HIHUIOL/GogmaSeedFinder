@@ -791,7 +791,9 @@ export function solveOptimal({
   let best = greedy.totalAt;
   let picks = greedy.picks;
 
-  if (!(Number.isFinite(lowerBound) && lowerBound >= best)) {
+  // 规模大时二分收不紧也证不了，直接返回贪心解，别让用户干等。
+  const smallEnough = targets.length <= 15;
+  if (smallEnough && !(Number.isFinite(lowerBound) && lowerBound >= best)) {
     // 上界还有空间，用二分阈值收紧
     const bisected = solveByBisection({
       optionsByWeapon: usable, baseCounter,
@@ -806,7 +808,22 @@ export function solveOptimal({
   }
 
   // 候选被截断时下界不可信，不能声称最优
-  const proven = !truncated && Number.isFinite(lowerBound) && best === lowerBound;
+  // 下界追不上时，规模不大的话用分支限界把最优性钉死
+  let finalProven = !truncated && Number.isFinite(lowerBound) && best === lowerBound;
+  if (!finalProven && !truncated && targets.length <= 15 && lowerBound < best) {
+    const bb = branchAndBound({
+      optionsByWeapon: usable, baseCounter,
+      upperBound: best,
+      deadline: Math.min(deadline, Date.now() + 8000),
+      shouldCancel,
+    });
+    if (bb.totalAt !== null && bb.totalAt < best) {
+      best = bb.totalAt;
+      if (bb.picks && bb.picks.every((x) => x)) picks = bb.picks;
+    }
+    finalProven = bb.proven;
+  }
+  const proven = finalProven;
   return {
     totalAt: best,
     truncated,
@@ -817,5 +834,80 @@ export function solveOptimal({
     picks,
     attributeLowerBound: attrLb.lowerBound,
     matchingLowerBound: matchLb.lowerBound,
+  };
+}
+
+/**
+ * 约束传播下界。
+ *
+ * 对给定阈值，只保留该阈值内的候选，然后反复做两件事：
+ *   1. 把和已占位置冲突的候选删掉；
+ *   2. 某把武器只剩一个候选时，直接占住它的位置。
+ *
+ * 如果某把武器被删空，说明这个阈值下无解 —— 这个结论是严格的，
+ * 因为每一步都只是排除了不可能成立的候选。
+ *
+ * 传播走完仍有候选不代表可行，所以它只给出下界，不给可行解。
+ * 但比单纯的完成位置匹配强：它保留了候选里 A 和 B 的配对关系。
+ */
+export function propagationLowerBound({
+  optionsByWeapon, baseCounter, deadline = Date.now() + 4000,
+  shouldCancel = () => false,
+}) {
+  const n = optionsByWeapon.length;
+  if (n === 0) return { lowerBound: baseCounter, proven: true };
+
+  const occupiedOf = (o) => (o.a === null || o.a === o.b ? [o.b] : [o.a, o.b]);
+
+  // 返回 true 表示「传播后没发现矛盾」
+  function stillPossible(limit) {
+    const cand = optionsByWeapon.map((l) => l.filter((o) => o.b < limit));
+    if (cand.some((l) => l.length === 0)) return false;
+
+    const occupied = new Set();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i < n; i += 1) {
+        const alive = [];
+        for (const o of cand[i]) {
+          if (occupiedOf(o).some((p) => occupied.has(p))) continue;
+          alive.push(o);
+        }
+        if (alive.length === 0) return false;
+        if (alive.length !== cand[i].length) { cand[i] = alive; changed = true; }
+        if (alive.length === 1) {
+          for (const p of occupiedOf(alive[0])) {
+            if (!occupied.has(p)) { occupied.add(p); changed = true; }
+          }
+        }
+      }
+      if ((changed && Date.now() > deadline) || shouldCancel()) break;
+    }
+    return true;
+  }
+
+  // 二分最小的「传播就失败」的阈值，它 +1 即为下界
+  const thresholds = [...new Set(optionsByWeapon.flatMap((l) => l.map((o) => o.b)))]
+    .map((b) => b + 1)
+    .sort((x, y) => x - y);
+
+  let lo = 0;
+  let hi = thresholds.length - 1;
+  let bound = null;
+  while (lo <= hi) {
+    if (Date.now() > deadline || shouldCancel()) break;
+    const mid = (lo + hi) >> 1;
+    if (stillPossible(thresholds[mid])) {
+      hi = mid - 1;            // 这个阈值可能还行，往下试
+    } else {
+      bound = thresholds[mid] + 1;   // 这个阈值确实不行
+      lo = mid + 1;
+    }
+  }
+
+  return {
+    lowerBound: bound ?? baseCounter,
+    proven: bound !== null,
   };
 }
