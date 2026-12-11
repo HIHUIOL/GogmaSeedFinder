@@ -1,0 +1,456 @@
+{
+  "savedAt": "2026-12-11T15:40:40.589Z",
+  "note": "稳定基线：结果、下界、证明状态与候选规模。修改求解器后请跑本脚本对比。",
+  "results": {
+    "67723575/4攻1斩/5": {
+      "totalAt": 1518,
+      "lowerBound": 1518,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 5740,
+      "solveMs": 609,
+      "verifyMs": 534
+    },
+    "67723575/4攻1斩/10": {
+      "totalAt": 1682,
+      "lowerBound": 1682,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 11480,
+      "solveMs": 553,
+      "verifyMs": 521
+    },
+    "67723575/4攻1斩/20": {
+      "totalAt": 1970,
+      "lowerBound": 1970,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 22960,
+      "solveMs": 535,
+      "verifyMs": 522
+    },
+    "67723575/4攻1斩/50": {
+      "totalAt": 4267,
+      "lowerBound": 4267,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 57400,
+      "solveMs": 586,
+      "verifyMs": 551
+    },
+    "67723575/4攻1斩/100": {
+      "totalAt": 6462,
+      "lowerBound": 6462,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 114800,
+      "solveMs": 584,
+      "verifyMs": 565
+    },
+    "67723575/3攻1会1斩/5": {
+      "totalAt": 247,
+      "lowerBound": 247,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 20034,
+      "solveMs": 1522,
+      "verifyMs": 0
+    },
+    "67723575/3攻1会1斩/10": {
+      "totalAt": 250,
+      "lowerBound": 250,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 40068,
+      "solveMs": 1438,
+      "verifyMs": 0
+    },
+    "67723575/3攻1会1斩/20": {
+      "totalAt": 291,
+      "lowerBound": 291,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 80136,
+      "solveMs": 1766,
+      "verifyMs": 0
+    },
+    "67723575/3攻1会1斩/50": {
+      "totalAt": 585,
+      "lowerBound": 515,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 200340,
+      "solveMs": 1907,
+      "verifyMs": 0
+    },
+    "67723575/3攻1会1斩/100": {
+      "totalAt": 1001,
+      "lowerBound": 953,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 400680,
+      "solveMs": 2418,
+      "verifyMs": 0
+    },
+    "67723575/攻会斩/5": {
+      "totalAt": 808,
+      "lowerBound": 808,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 2464,
+      "solveMs": 9733,
+      "verifyMs": 9912
+    },
+    "67723575/攻会斩/10": {
+      "totalAt": 1112,
+      "lowerBound": 1112,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 4928,
+      "solveMs": 8258,
+      "verifyMs": 0
+    },
+    "67723575/攻会斩/20": {
+      "totalAt": 1360,
+      "lowerBound": 1360,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 9856,
+      "solveMs": 7383,
+      "verifyMs": 0
+    },
+    "67723575/攻会斩/50": {
+      "totalAt": 3091,
+      "lowerBound": 3091,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 24640,
+      "solveMs": 7189,
+      "verifyMs": 0
+    },
+    "67723575/攻会斩/100": {
+      "totalAt": 5592,
+      "lowerBound": 5592,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 49280,
+      "solveMs": 8419,
+      "verifyMs": 0
+    },
+    "12345678/4攻1斩/5": {
+      "totalAt": 872,
+      "lowerBound": 872,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 5501,
+      "solveMs": 684,
+      "verifyMs": 692
+    },
+    "12345678/4攻1斩/10": {
+      "totalAt": 1236,
+      "lowerBound": 1236,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 11002,
+      "solveMs": 688,
+      "verifyMs": 689
+    },
+    "12345678/4攻1斩/20": {
+      "totalAt": 2436,
+      "lowerBound": 2436,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 22004,
+      "solveMs": 686,
+      "verifyMs": 673
+    },
+    "12345678/4攻1斩/50": {
+      "totalAt": 4906,
+      "lowerBound": 4906,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 55010,
+      "solveMs": 680,
+      "verifyMs": 682
+    },
+    "12345678/4攻1斩/100": {
+      "totalAt": 7980,
+      "lowerBound": 7980,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 110020,
+      "solveMs": 705,
+      "verifyMs": 686
+    },
+    "12345678/3攻1会1斩/5": {
+      "totalAt": 221,
+      "lowerBound": 221,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 20048,
+      "solveMs": 1666,
+      "verifyMs": 0
+    },
+    "12345678/3攻1会1斩/10": {
+      "totalAt": 237,
+      "lowerBound": 237,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 40096,
+      "solveMs": 1841,
+      "verifyMs": 0
+    },
+    "12345678/3攻1会1斩/20": {
+      "totalAt": 283,
+      "lowerBound": 283,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 80192,
+      "solveMs": 1734,
+      "verifyMs": 0
+    },
+    "12345678/3攻1会1斩/50": {
+      "totalAt": 723,
+      "lowerBound": 522,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 200480,
+      "solveMs": 1454,
+      "verifyMs": 1
+    },
+    "12345678/3攻1会1斩/100": {
+      "totalAt": 1153,
+      "lowerBound": 935,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 400960,
+      "solveMs": 1800,
+      "verifyMs": 0
+    },
+    "12345678/攻会斩/5": {
+      "totalAt": 696,
+      "lowerBound": 696,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 2459,
+      "solveMs": 7440,
+      "verifyMs": 7356
+    },
+    "12345678/攻会斩/10": {
+      "totalAt": 1404,
+      "lowerBound": 1404,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 4918,
+      "solveMs": 7165,
+      "verifyMs": 0
+    },
+    "12345678/攻会斩/20": {
+      "totalAt": 1866,
+      "lowerBound": 1866,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 9836,
+      "solveMs": 7289,
+      "verifyMs": 1
+    },
+    "12345678/攻会斩/50": {
+      "totalAt": 3348,
+      "lowerBound": 3059,
+      "proven": false,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 24590,
+      "solveMs": 7478,
+      "verifyMs": 0
+    },
+    "12345678/攻会斩/100": {
+      "totalAt": 6123,
+      "lowerBound": 5753,
+      "proven": false,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 49180,
+      "solveMs": 7279,
+      "verifyMs": 0
+    },
+    "86315169/4攻1斩/5": {
+      "totalAt": 976,
+      "lowerBound": 976,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 5147,
+      "solveMs": 788,
+      "verifyMs": 542
+    },
+    "86315169/4攻1斩/10": {
+      "totalAt": 1586,
+      "lowerBound": 1586,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 10294,
+      "solveMs": 687,
+      "verifyMs": 647
+    },
+    "86315169/4攻1斩/20": {
+      "totalAt": 2160,
+      "lowerBound": 2160,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 20588,
+      "solveMs": 851,
+      "verifyMs": 830
+    },
+    "86315169/4攻1斩/50": {
+      "totalAt": 4369,
+      "lowerBound": 4135,
+      "proven": false,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 51470,
+      "solveMs": 670,
+      "verifyMs": 0
+    },
+    "86315169/4攻1斩/100": {
+      "totalAt": 7505,
+      "lowerBound": 6874,
+      "proven": false,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 102940,
+      "solveMs": 617,
+      "verifyMs": 0
+    },
+    "86315169/3攻1会1斩/5": {
+      "totalAt": 259,
+      "lowerBound": 259,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 20030,
+      "solveMs": 1794,
+      "verifyMs": 0
+    },
+    "86315169/3攻1会1斩/10": {
+      "totalAt": 294,
+      "lowerBound": 294,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 40060,
+      "solveMs": 1872,
+      "verifyMs": 0
+    },
+    "86315169/3攻1会1斩/20": {
+      "totalAt": 453,
+      "lowerBound": 383,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 80120,
+      "solveMs": 1765,
+      "verifyMs": 0
+    },
+    "86315169/3攻1会1斩/50": {
+      "totalAt": 658,
+      "lowerBound": 621,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 200300,
+      "solveMs": 1639,
+      "verifyMs": 0
+    },
+    "86315169/3攻1会1斩/100": {
+      "totalAt": 1092,
+      "lowerBound": 983,
+      "proven": false,
+      "truncated": true,
+      "certOk": true,
+      "candidates": 400600,
+      "solveMs": 1638,
+      "verifyMs": 0
+    },
+    "86315169/攻会斩/5": {
+      "totalAt": 1013,
+      "lowerBound": 1013,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 2452,
+      "solveMs": 8817,
+      "verifyMs": 8440
+    },
+    "86315169/攻会斩/10": {
+      "totalAt": 1300,
+      "lowerBound": 1300,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 4904,
+      "solveMs": 8418,
+      "verifyMs": 0
+    },
+    "86315169/攻会斩/20": {
+      "totalAt": 1776,
+      "lowerBound": 1776,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 9808,
+      "solveMs": 8703,
+      "verifyMs": 0
+    },
+    "86315169/攻会斩/50": {
+      "totalAt": 2890,
+      "lowerBound": 2890,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 24520,
+      "solveMs": 8731,
+      "verifyMs": 0
+    },
+    "86315169/攻会斩/100": {
+      "totalAt": 6586,
+      "lowerBound": 6586,
+      "proven": true,
+      "truncated": false,
+      "certOk": true,
+      "candidates": 49040,
+      "solveMs": 8763,
+      "verifyMs": 0
+    }
+  }
+}
