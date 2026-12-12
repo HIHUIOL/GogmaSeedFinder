@@ -13,16 +13,7 @@ import {
 } from "./artian-base-rng.js";
 import { localizedTargetName, t } from "./i18n.js";
 import { setupFastestTab } from "./fastest-tab.js";
-import {
-  categoryOf,
-  categoryProfile,
-  layoutOf,
-  matchesGoalMultiset,
-  sameCategoryProfile,
-  solveGlobalOptimal,
-} from "./fastest-max.js";
-import { solveExactAStar } from "./fastest-exact.js";
-import { solveByAssignment, solveOptimal, buildCertificate, verifyCertificate, branchAndBound, attributeLowerBound, matchingLowerBound } from "./fastest-assign.js";
+import { categoryOf, categoryProfile } from "./fastest-max.js";
 
 const WEAPON_TYPES = [
   [0, "大剣"],
@@ -494,31 +485,7 @@ const fastestTabState = setupFastestTab({
   compactName: (weaponType, id) => t(compactGogmaBonusName(weaponType, id)),
   categoryOf,
   categoryProfile,
-  matchesGoalMultiset,
-  sameCategoryProfile,
-  layoutOf,
-  solveGlobalOptimal,
-  solveExactAStar,
-  solveByAssignment,
-  solveOptimal,
-  buildCertificate,
-  verifyCertificate,
-  branchAndBound,
-  attributeLowerBound,
-  matchingLowerBound,
   state: () => saveState,
-  wasm: {
-    ensureReady: async () => { await ensurePredictionWasm(); },
-    resetRolls: ({ baseSeed, target, counter, count }) =>
-      predict_gogma_rolls(
-        baseSeed, target.weaponType, target.attributeForce, counter, 35, count,
-      ),
-    keepRolls: ({ baseSeed, target, counter, layout, count }) =>
-      predict_gogma_keep_rolls(
-        baseSeed, target.weaponType, target.attributeForce, counter, 35, count,
-        new Uint8Array(layout),
-      ),
-  },
   populateSelect,
   initialTargets: persistedAppState.fastestTargets,
   persist: ({ targets }) => {
@@ -1130,7 +1097,7 @@ function persistAppState() {
         keepLayoutSort: keepLayoutSortSelect?.value ?? "manual",
         // 08 最速で極限まで：登録した武器と目標
         fastestTargets: fastestTabState?.getTargets?.() ?? [],
-        fastestSettings: fastestTabState?.getSettings?.() ?? null,
+        fastestSettings: persistedAppState.fastestSettings,
       }),
     );
   } catch {

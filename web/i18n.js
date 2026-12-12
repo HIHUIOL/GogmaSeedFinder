@@ -90,6 +90,16 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "指定回数だけリセットしたら、この並びを保持してください。": ["After the indicated resets, keep this slot order.", "重置指定次數後，保留此排列。", "重置指定次数后，保留这个排列。"],
+  "リセットで完成": ["Reset to finish", "重置並完成", "重置并完成"],
+  "現在の5枠を順番に入力してください。この並びで等級を洗う手順と、新しくリセットする手順を比較します。": ["Enter the five current categories in slot order. The solver considers keeping this order and starting with a new reset.", "依序輸入目前五格。會同時考慮沿用此排列與重新洗詞條的方案。", "按顺序输入当前五格。会同时考虑沿用这个排列和重新洗词条的方案。"],
+  "現在のカウンターから探索範囲を自動で広げます。": ["The search expands from the current counter.", "從目前計數器自動擴大搜尋範圍。", "从当前计数器自动扩大搜索范围。"],
+  "通常は約8秒で結果を表示します。厳密モードは最短手順を証明するまで探索を続けます。途中で中止しても、見つかった手順は残ります。": ["Quick mode searches for about 8 seconds. Exact mode continues until it proves the shortest plan. Stopping keeps the best plan found.", "一般模式約 8 秒結束。嚴謹模式會持續搜尋直到證明最佳，中途停止仍會保留已找到的方案。", "普通模式约 8 秒结束。严谨模式会持续搜索直到证明最优，中途停止仍会保留已找到的方案。"],
+  "現在の最短手順（最適性は未証明）": ["Best plan found so far · optimality unproven", "目前最佳方案（尚未證明最佳）", "当前最好方案（尚未证明最优）"],
+  "各行の武器で指定の操作を「差」の回数だけ繰り返してください。右端の数値は最後の操作後のカウンターです。": ["On each row, repeat the indicated action on that weapon Δ times. The right-hand number is the counter after the final action.", "每一步對該列武器重複指定操作，次數為「差」。右側數字是最後一次操作後的計數器。", "每一步对该行武器重复指定操作，次数为「差」。右侧数字是最后一次操作后的计数器。"],
+  "操作手順": ["Plan", "操作步驟", "操作步骤"],
+  "実行可能な手順が見つかりました": ["Feasible plan found", "已找到可執行的方案", "已找到可执行的方案"],
+  "時間内に全武器を完成する手順が見つかりませんでした。": ["No complete plan was found within the time limit.", "在時間限制內尚未找到能完成全部武器的方案。", "在时间限制内尚未找到能完成全部武器的方案。"],
   "指定した範囲では到達できませんでした。目標を見直すか、武器を減らして試してください。": ["No schedule was found within the search range. Reconsider the goal, or try fewer weapons.", "在指定範圍內無法達成。請重新檢視目標，或減少武器數量再試。", "在指定范围内无法达成。请重新检查目标，或减少武器数量再试。"],
   "中止しました。": ["Cancelled.", "已中止。", "已中止。"],
   "厳密モードでは候補を削らずに全探索します。武器が少ないうちは最適性を証明できますが、多いと時間内に終わらず「未証明」になります。": ["Exact mode uses the full candidate set. With few weapons the optimum can be proven; with many it will not finish in time and stays unproven.", "嚴謹模式使用完整候選集合。武器少時能證明最佳；武器多時會跑不完而標為未證明。", "严谨模式使用完整候选集合。武器少时能证明最优；武器多时会跑不完而标为未证明。"],

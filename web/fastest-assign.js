@@ -29,6 +29,7 @@
  */
 
 import { categoryOf } from "./fastest-max.js";
+import { verifyPrefixCertificate } from "./fastest-solver.js";
 
 const KIND_DIRECT = "direct";
 const KIND_LOCK = "lock";
@@ -722,138 +723,8 @@ export function solveByBisection({
   return { totalAt: best.totalAt, picks: best.picks, proven: false, checks };
 }
 
-/** 由选中的候选生成可执行的操作清单。 */
-function buildPlan({ optionsByWeapon, picks, targets }) {
-  const plan = [];
-  for (let i = 0; i < targets.length; i += 1) {
-    const pick = picks[i];
-    if (pick === undefined || pick === null) continue;
-    // picks 里可能存索引，也可能直接存候选对象，两种都接住
-    const option = typeof pick === "number" ? optionsByWeapon[i][pick] : pick;
-    if (!option) continue;
-    const target = targets[i];
-    if (option.kind === KIND_PRESET) {
-      plan.push({ kind: "keep", target, at: option.b, ids: option.keepIds, layout: option.layout });
-    } else if (option.kind === KIND_DIRECT) {
-      plan.push({ kind: "direct", target, at: option.a, ids: option.keepIds, layout: null });
-    } else {
-      plan.push({ kind: "lock", target, at: option.a, ids: option.lockIds, layout: option.layout });
-      plan.push({ kind: "keep", target, at: option.b, ids: option.keepIds, layout: option.layout });
-    }
-  }
-  plan.sort((x, y) => x.at - y.at);
-  return plan;
-}
-
-/**
- * 完整求解：枚举候选 → 贪心给上界 → 两个下界 → 不够就二分收紧。
- * 下界等于上界时，结果就是可证明的全局最优。
- */
-export function solveOptimal({
-  targets, baseCounter, resetRolls, keepRolls,
-  horizon = 20000, keepWindow = 900,
-  perLockCap = 2, totalCap = 600,
-  optionCache = null,
-  deadline = Date.now() + 12000,
-  shouldCancel = () => false,
-}) {
-  const cache = optionCache ?? new Map();
-  const listFor = (target) => {
-    const key = `${target.weaponType}_${target.attributeForce}_${target.hasLayout ? "p" : "n"}_${(target.goalIds ?? []).join(",")}_${(target.layout ?? []).join("")}`;
-    if (!cache.has(key)) {
-      cache.set(key, listFinishOptions({
-        target, baseCounter, resetRolls, keepRolls, horizon, keepWindow, perLockCap, totalCap,
-      }));
-    }
-    return cache.get(key);
-  };
-
-  const listed = targets.map(listFor);
-  const optionsByWeapon = listed.map((x) => x.options);
-  const truncated = listed.some((x) => x.truncated);
-  if (optionsByWeapon.some((l) => l.length === 0)) {
-    return { totalAt: null, plan: null, proven: false, reason: "有武器没有任何可行完成点" };
-  }
-
-  const greedy = assignPositions({ optionsByWeapon, baseCounter, deadline, shouldCancel });
-  if (!Number.isFinite(greedy.totalAt)) {
-    return { totalAt: null, plan: null, proven: false, reason: "候选不足，无法完成分配" };
-  }
-
-  // 超过上界的候选不可能出现在更优解里，先剪掉再算下界，既快又不影响结论。
-  const pruned = optionsByWeapon.map((list) => list.filter((o) => o.b < greedy.totalAt));
-  const usable = pruned.some((l) => l.length === 0) ? optionsByWeapon : pruned;
-
-  const attrLb = attributeLowerBound({ optionsByWeapon: usable, targets, baseCounter });
-  const matchLb = matchingLowerBound({ optionsByWeapon: usable, baseCounter });
-  // 锚点下界最紧：它保留了「同属性武器必须用不同锁定点」这条约束
-  const anchorLb = anchorLowerBound({ optionsByWeapon: usable, targets, baseCounter });
-  const lowerBound = Math.max(
-    attrLb.lowerBound ?? -Infinity,
-    matchLb.lowerBound ?? -Infinity,
-    anchorLb.lowerBound ?? -Infinity,
-  );
-
-  let best = greedy.totalAt;
-  let picks = greedy.picks;
-
-  // 规模大时二分收不紧也证不了，直接返回贪心解，别让用户干等。
-  const smallEnough = targets.length <= 15;
-  if (smallEnough && !(Number.isFinite(lowerBound) && lowerBound >= best)) {
-    // 上界还有空间，用二分阈值收紧
-    const bisected = solveByBisection({
-      optionsByWeapon: usable, baseCounter,
-      upperBound: best,
-      lowerBound: Number.isFinite(lowerBound) ? lowerBound : null,
-      deadline, shouldCancel,
-    });
-    if (bisected.totalAt !== null && bisected.totalAt < best) {
-      best = bisected.totalAt;
-      picks = bisected.picks;
-    }
-  }
-
-  // 候选被截断时下界不可信，不能声称最优
-  // 下界追不上时，规模不大的话用分支限界把最优性钉死
-  let finalProven = !truncated && Number.isFinite(lowerBound) && best === lowerBound;
-  if (!finalProven && !truncated && targets.length <= 15 && lowerBound < best) {
-    const bb = branchAndBound({
-      optionsByWeapon: usable, baseCounter,
-      upperBound: best,
-      deadline: Math.min(deadline, Date.now() + 8000),
-      shouldCancel,
-    });
-    if (bb.totalAt !== null && bb.totalAt < best) {
-      best = bb.totalAt;
-      if (bb.picks && bb.picks.every((x) => x)) picks = bb.picks;
-    }
-    finalProven = bb.proven;
-  }
-  const proven = finalProven;
-  return {
-    totalAt: best,
-    truncated,
-    plan: buildPlan({ optionsByWeapon, picks, targets }),
-    lowerBound: Number.isFinite(lowerBound) ? lowerBound : null,
-    proven,
-    optionsByWeapon,
-    picks,
-    attributeLowerBound: attrLb.lowerBound,
-    matchingLowerBound: matchLb.lowerBound,
-    anchorLowerBound: anchorLb.lowerBound,
-    anchorDetail: anchorLb.detail ?? [],
-    attributeDetail: attrLb.detail ?? [],
-    matchingDetail: matchLb.detail ?? null,
-    // 哪个下界顶到了全局下界，证书就按那个来源出证明
-    lowerBoundSource: (() => {
-      if (!Number.isFinite(lowerBound)) return null;
-      if (lowerBound === (anchorLb.lowerBound ?? -Infinity)) return "anchor";
-      if (lowerBound === (matchLb.lowerBound ?? -Infinity)) return "matching";
-      if (lowerBound === (attrLb.lowerBound ?? -Infinity)) return "attribute";
-      return null;
-    })(),
-  };
-}
+// Shared by the page and the regression runner.
+export { solveOptimal } from "./fastest-solver.js";
 
 /**
  * 约束传播下界。
@@ -1149,75 +1020,20 @@ export function anchorLowerBound({ optionsByWeapon, targets, baseCounter }) {
   return { lowerBound: lb, proven: true, detail };
 }
 
-/** 按实际生效的下界来源组织证明内容。 */
-function buildProof(solved) {
-  const source = solved.lowerBoundSource;
-  if (source === "anchor") {
-    return {
-      type: "ANCHOR_CAPACITY",
-      // 每组的 k 把武器必须占 k 个不同锚点，第 k 小的最早完成位置即下界
-      groups: (solved.anchorDetail ?? []).map((g) => ({
-        weaponType: g.weaponType,
-        attributeForce: g.attributeForce,
-        required: g.required,
-        anchorCount: g.anchorCount,
-        kthAnchor: g.kthAnchor,
-        kthFinish: g.kthFinish,
-        topAnchors: g.topAnchors,
-      })),
-    };
-  }
-  if (source === "matching") {
-    return {
-      type: "FINISH_MATCHING",
-      // 前 N 个完成位置刚好能配上所有武器，前 N-1 个配不上
-      positionsUsed: solved.matchingDetail?.positionsUsed ?? null,
-      totalPositions: solved.matchingDetail?.totalPositions ?? null,
-      requiredFinish: solved.matchingDetail?.requiredFinish ?? null,
-    };
-  }
-  return {
-    type: "ATTRIBUTE_CAPACITY",
-    groups: (solved.attributeDetail ?? []).map((g) => ({
-      key: g.key,
-      required: g.count,
-      available: g.available,
-      requiredPoint: g.requiredPoint,
-    })),
-  };
-}
-
-/**
- * 生成可独立复核的证明证书。
- *
- * 证书自包含：只看它就能判断「这个上界确实是最优」，不需要重跑求解器。
- * 内容包括可行解的值、下界的来源与数据、以及候选枚举是否完整。
- */
+/** Record the actual actions and the last post-operation counter ruled out. */
 export function buildCertificate({ solved, targets, baseCounter, seed = null }) {
-  const proven = solved.proven === true;
+  if (solved.totalAt === null || !Array.isArray(solved.plan)) throw new Error("No feasible plan");
   return {
-    status: proven ? "OPTIMAL" : "FEASIBLE",
-    upperBound: solved.totalAt,
-    lowerBound: solved.lowerBound ?? null,
-    // 候选被截断时下界不成立，证书里明确写出来
-    candidatesComplete: solved.truncated !== true,
-    proof: proven ? buildProof(solved) : null,
-    plan: (solved.plan ?? []).map((p) => ({
-      weapon: p.target?.label ?? null,
-      kind: p.kind,
-      at: p.at,
-      layout: p.layout ?? null,
+    version: 2, status: solved.proven ? "OPTIMAL" : "FEASIBLE",
+    upperBound: solved.totalAt, lowerBound: solved.lowerBound,
+    candidatesComplete: !solved.truncated,
+    proof: solved.proven ? { type: "COUNTER_PREFIX", excludedThrough: solved.totalAt - 1 } : null,
+    plan: solved.plan.map(({ target, weaponIndex, kind, at, layout, ids }) => ({
+      weapon: target.label ?? null, weaponIndex, kind, at, layout, ids,
     })),
-    meta: {
-      seed,
-      baseCounter,
-      goals: targets.map((t) => ({
-        weaponType: t.weaponType,
-        attributeForce: t.attributeForce,
-        goalIds: [...(t.goalIds ?? [])],
-        hasLayout: t.hasLayout === true,
-      })),
-    },
+    meta: { seed, baseCounter, goals: targets.map(({ weaponType, attributeForce, goalIds, hasLayout, layout }) => ({
+      weaponType, attributeForce, goalIds, hasLayout: !!hasLayout, layout: hasLayout ? layout : null,
+    })) },
   };
 }
 
@@ -1231,6 +1047,7 @@ export function buildCertificate({ solved, targets, baseCounter, seed = null }) 
  *   附带预测器 → 重新枚举该组的全部锚点，确认列出的就是最早的那 k 个。
  */
 export function verifyCertificate(cert, { resetRolls = null, keepRolls = null } = {}) {
+  if (cert?.version === 2) return verifyPrefixCertificate(cert, { resetRolls, keepRolls });
   const problems = [];
   const notes = [];
   if (!cert || typeof cert !== "object") return { ok: false, problems: ["证书为空"], notes };

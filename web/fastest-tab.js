@@ -14,21 +14,9 @@ export function setupFastestTab(ctx) {
     getCategoriesForWeapon,
     categoryOf,
     categoryProfile,
-    matchesGoalMultiset,
-    sameCategoryProfile,
-    layoutOf,
-    solveGlobalOptimal,
-    solveExactAStar,
-    solveByAssignment,
-    solveOptimal,
-    buildCertificate,
-    branchAndBound,
-    attributeLowerBound,
-    matchingLowerBound,
     gogmaBonusName,
     compactName,
     state,
-    wasm,
     populateSelect,
     initialTargets,
     persist,
@@ -56,9 +44,6 @@ export function setupFastestTab(ctx) {
   const resultSection = document.querySelector(".fastest-result");
   const totalPill = $("fastest-total");
   const stepsList = $("fastest-steps");
-  // 見つかった時点で打ち切るため、上限は「見つからない場合の安全弁」でしかない。
-  const HORIZON = 10000;
-  const LOOKAHEAD = 600;
   // これを超えると抽選器が目に見えて遅くなるため、入力段階で止める。
   const MAX_COUNTER = 200000;
 
@@ -67,7 +52,7 @@ export function setupFastestTab(ctx) {
   // すでに目標の系統構成を持っている場合の並び順（4 系統の ID）。
   let layoutValues = [null, null, null, null, null];
   let running = false;
-  let cancelRequested = false;
+  let stopSearch = null;
 
   function currentBonuses() {
     return getBonusesForWeapon(
@@ -178,11 +163,11 @@ export function setupFastestTab(ctx) {
   function renderTargets() {
     capacity.textContent = t(`${targets.length}件`);
     targetList.replaceChildren(
-      ...targets.map((target) => {
+      ...targets.map((target, index) => {
         const chip = document.createElement("span");
         chip.className = "comparison-target";
         const name = document.createElement("strong");
-        name.textContent = targetName(target);
+        name.textContent = `#${index + 1} ${targetName(target)}`;
         const goal = document.createElement("small");
         goal.className = "fastest-chip-goal";
         goal.textContent = target.goalIds
@@ -201,6 +186,8 @@ export function setupFastestTab(ctx) {
         remove.textContent = "×";
         remove.setAttribute("aria-label", `${targetName(target)} を削除`);
         remove.addEventListener("click", () => {
+          stopSearch?.();
+          resultSection.hidden = true;
           targets = targets.filter((candidate) => candidate.id !== target.id);
           renderTargets();
           saveTargets();
@@ -219,8 +206,8 @@ export function setupFastestTab(ctx) {
   function renderStatus() {
     if (running) return;
     status.textContent = targets.length === 0
-      ? "武器を登録してください"
-      : `${targets.length}件の最速手順を計算できます`;
+      ? t("武器を登録してください")
+      : t(`${targets.length}件`);
     status.className = "status-pill";
   }
 
@@ -329,16 +316,8 @@ export function setupFastestTab(ctx) {
       hasLayout,
       layout,
     };
-    // 同种同属性 + 同目标 = 结果完全一致，允许但提示。
-    if (targets.some((existing) =>
-      existing.weaponType === target.weaponType
-      && existing.attributeForce === target.attributeForce
-      && existing.goalIds.join(",") === goalIds.join(",")
-      && (existing.label || "") === (target.label || "")
-    )) {
-      showTargetError("同じ武器・同じ目標がすでに登録されています。");
-      return;
-    }
+    stopSearch?.();
+    resultSection.hidden = true;
     targets.push(target);
     labelInput.value = "";
     hasLayoutCheckbox.checked = false;
@@ -366,9 +345,6 @@ export function setupFastestTab(ctx) {
       showError(`復元ボーナスカウンターが大きすぎます（${MAX_COUNTER.toLocaleString("ja-JP")} 以下で入力してください）。`);
       return;
     }
-    const horizon = HORIZON;
-    const lookahead = LOOKAHEAD;
-
     // その武器では絶対に出ない目標は、計算を始める前に弾く。
     const impossible = targets.filter((target) => !goalCanOccur(target));
     if (impossible.length > 0) {
@@ -378,157 +354,65 @@ export function setupFastestTab(ctx) {
 
     hideError();
     running = true;
-    cancelRequested = false;
+    status.textContent = t("計算中");
+    status.className = "status-pill";
     runButton.disabled = true;
     cancelButton.hidden = false;
     resultSection.hidden = true;
-
-    progress.textContent = t("計算中") + "…";
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    // 予測器がまだ準備できていないと全候補が空になり「到達できません」になる
+    const exact = exactModeCheckbox?.checked === true;
+    progress.textContent = t(exact ? "厳密モードで最適性を確認しています" : "手順を比較しています");
+    let worker;
     try {
-      await wasm.ensureReady();
-    } catch (error) {
-      showError(t("計算に失敗しました") + `: ${error instanceof Error ? error.message : error}`);
-      running = false;
-      runButton.disabled = false;
-      cancelButton.hidden = true;
-      progress.textContent = "";
-      return;
-    }
-
-    let solved;
-    let exactResult = null;
-    const useExact = exactModeCheckbox?.checked === true;
-    try {
-      progress.textContent = t("構成を探しています");
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      // 割り当てモデル：各武器に「確保位置」と「洗い切り位置」の組を配る。
-      solved = solveOptimal({
-        targets: targets.map((target) => ({ ...target })),
-        baseCounter,
-        resetRolls: ({ target, counter, count }) => wasm.resetRolls({
-          baseSeed, target, counter, count,
-        }),
-        keepRolls: ({ target, counter, layout, count }) => wasm.keepRolls({
-          baseSeed, target, counter, layout, count,
-        }),
-        horizon: 20000,
-        keepWindow: 900,
-        // 厳密モードでは候補を削らずに全部使う（遅いが最適性を主張できる）。
-        // 通常モードは各確保位置 2 個までに絞って速く返す。
-        perLockCap: useExact ? 32 : 2,
-        totalCap: useExact ? 4000 : 600,
-        deadline: Date.now() + (useExact ? 20000 : 8000),
-        shouldCancel: () => cancelRequested,
+      worker = new Worker(new URL("./fastest-worker.js", import.meta.url), { type: "module" });
+      const solved = await new Promise((resolve, reject) => {
+        stopSearch = () => resolve(null);
+        worker.onerror = event => reject(new Error(event.message));
+        worker.onmessage = ({ data }) => {
+          if (data.type === "error") { reject(new Error(data.error)); return; }
+          if (data.type === "done") { resolve(data.result); return; }
+          renderPlan(data.result, baseCounter);
+          status.textContent = t("実行可能な手順が見つかりました");
+        };
+        worker.postMessage({ seed: baseSeed, targets, baseCounter, exact });
       });
-      // solveOptimal は「方案が作れなかった」ことを totalAt === null で示す
-      if (!solved || solved.totalAt === null || !Array.isArray(solved.plan) || solved.plan.length === 0) {
-        solved = null;
+      if (!solved) { progress.textContent = t("中止しました。"); return; }
+      progress.textContent = "";
+      if (solved.totalAt === null) {
+        showError(t(solved.status === "infeasible-in-range"
+          ? "指定した範囲では到達できませんでした。目標を見直すか、武器を減らして試してください。"
+          : "時間内に全武器を完成する手順が見つかりませんでした。"));
+        return;
       }
-      // 証明書を添えておくと、あとから結果を独立に検算できる
-      if (solved) {
-        try {
-          solved.certificate = buildCertificate({
-            solved, targets, baseCounter, seed: baseSeed,
-          });
-        } catch {
-          solved.certificate = null;
-        }
-      }
-
-      // 最適性は solveOptimal が下界と上界を突き合わせて判定済み。
-      // 厳密モードでは、それが証明になっていない場合だけ分枝限定で追いかける。
-      if (useExact && solved) {
-        progress.textContent = t("厳密モードで最適性を確認しています");
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        if (solved.proven) {
-          exactResult = { proven: true, nodes: 0, lower: solved.lowerBound };
-        } else {
-          const bb = branchAndBound({
-            optionsByWeapon: solved.optionsByWeapon,
-            baseCounter,
-            upperBound: solved.totalAt,
-            deadline: Date.now() + 12000,
-            shouldCancel: () => cancelRequested,
-            nodeLimit: 3_000_000,
-          });
-          exactResult = {
-            proven: bb.proven,
-            outOfTime: bb.outOfBudget,
-            nodes: bb.nodes,
-            lower: solved.lowerBound,
-          };
-          if (bb.totalAt !== null && bb.totalAt < solved.totalAt) {
-            // 光改数字会和下面的步骤清单对不上，必须连方案一起换
-            const rebuilt = solveOptimal({
-              targets: targets.map((target) => ({ ...target })),
-              baseCounter,
-              resetRolls: ({ target, counter, count }) => wasm.resetRolls({
-                baseSeed, target, counter, count,
-              }),
-              keepRolls: ({ target, counter, layout, count }) => wasm.keepRolls({
-                baseSeed, target, counter, layout, count,
-              }),
-              horizon: 20000,
-              keepWindow: 900,
-              deadline: Date.now() + 12000,
-              shouldCancel: () => cancelRequested,
-            });
-            if (rebuilt && rebuilt.totalAt === bb.totalAt) solved = rebuilt;
-            else solved = { ...solved, totalAt: bb.totalAt, stalePlan: true };
-          }
-        }
-      }
+      renderPlan(solved, baseCounter);
+      status.textContent = t(solved.proven ? "最速手順を算出しました" : "実行可能な手順が見つかりました");
+      status.className = "status-pill complete";
     } catch (error) {
-      showError(t("計算に失敗しました") + `: ${error instanceof Error ? error.message : error}`);
+      showError(t("計算に失敗しました") + `: ${error?.message ?? error}`);
+      progress.textContent = "";
+    } finally {
+      worker?.terminate();
+      stopSearch = null;
       running = false;
       runButton.disabled = false;
       cancelButton.hidden = true;
-      progress.textContent = "";
-      return;
+      if (resultSection.hidden) renderStatus();
     }
-
-    running = false;
-    runButton.disabled = false;
-    cancelButton.hidden = true;
-
-    if (cancelRequested) {
-      progress.textContent = t("中止しました。");
-      return;
-    }
-    if (!solved) {
-      showError(t("指定した範囲では到達できませんでした。目標を見直すか、武器を減らして試してください。"));
-      progress.textContent = "";
-      return;
-    }
-
-    renderPlan(solved, baseCounter, exactResult, useExact);
-    status.textContent = t("最速手順を算出しました");
-    status.className = "status-pill complete";
-    progress.textContent = "";
   }
 
   // 全武器の動作を時刻順に並べて表示する。ゲーム内ではこの順に操作する。
-  function renderPlan(solved, baseCounter, exactResult = null, useExact = false) {
+  function renderPlan(solved, baseCounter) {
     resultSection.hidden = false;
     totalPill.textContent = t(`合計 ${solved.totalAt - baseCounter} 回`);
     totalPill.className = "status-pill complete";
 
-    // 厳密モードの結果を明示する。近似と最適を取り違えないようにする。
     const badge = document.getElementById("fastest-proof");
     if (badge) {
-      if (!useExact) {
-        badge.hidden = true;
-      } else if (exactResult?.proven) {
-        badge.hidden = false;
+      badge.hidden = false;
+      if (solved.proven) {
         badge.textContent = t("最適であることを証明済み");
         badge.className = "status-pill complete fastest-proof-badge";
       } else {
-        badge.hidden = false;
-        badge.textContent = t("時間切れ：最適の証明なし");
+        badge.textContent = t("現在の最短手順（最適性は未証明）");
         badge.className = "status-pill fastest-proof-badge fastest-proof-unproven";
       }
     }
@@ -536,7 +420,7 @@ export function setupFastestTab(ctx) {
     let previousAt = baseCounter;
     const nodes = solved.plan.map((step, index) => {
       const from = previousAt;
-      const to = step.at;
+      const to = step.at + 1;
       previousAt = to;
       const li = document.createElement("li");
       li.className = `fastest-step fastest-step-${step.kind === "keep" ? "keep" : "lock"}`;
@@ -550,7 +434,7 @@ export function setupFastestTab(ctx) {
 
       const name = document.createElement("strong");
       name.className = "fastest-step-name";
-      name.textContent = targetName(step.target);
+      name.textContent = `#${step.weaponIndex + 1} ${targetName(step.target)}`;
 
       const kind = document.createElement("em");
       kind.className = "fastest-step-kind";
@@ -558,7 +442,7 @@ export function setupFastestTab(ctx) {
         kind.textContent = t("同じ構成で再復元");
         kind.title = t("構成は変わりません。等級だけを振り直します。");
       } else if (step.kind === "direct") {
-        kind.textContent = t("その場で完成");
+        kind.textContent = t("リセットで完成");
       } else {
         kind.textContent = t("ボーナスをリセットして再復元");
         kind.title = t("5枠すべて抽選し直します。");
@@ -590,7 +474,7 @@ export function setupFastestTab(ctx) {
         ? t("構成はそのまま。等級だけを振り直します。")
         : step.kind === "direct"
           ? t("この5枠が出れば完成です。")
-          : t("この構成が出た時点でリセットを止めてください。");
+          : t("指定回数だけリセットしたら、この並びを保持してください。");
       li.append(note);
 
       const goal = document.createElement("p");
@@ -611,12 +495,6 @@ export function setupFastestTab(ctx) {
     });
 
     stepsList.replaceChildren(...nodes);
-  }
-
-  function escapeHtml(text) {
-    return String(text).replace(/[&<>"']/g, (ch) => (
-      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
-    ));
   }
 
   // 登録内容や探索範囲が変わるたびに保存する。
@@ -641,15 +519,16 @@ export function setupFastestTab(ctx) {
   });
   addButton.addEventListener("click", addTarget);
   clearButton.addEventListener("click", () => {
+    stopSearch?.();
+    resultSection.hidden = true;
     targets = [];
     hideTargetError();
     renderTargets();
     saveTargets();
-    resultSection.hidden = true;
   });
   runButton.addEventListener("click", () => void runSearch());
   cancelButton.addEventListener("click", () => {
-    cancelRequested = true;
+    stopSearch?.();
     cancelButton.hidden = true;
   });
 
@@ -664,6 +543,5 @@ export function setupFastestTab(ctx) {
     renderTargets,
     renderStatus,
     getTargets: () => targets.slice(),
-    getSettings: () => ({ horizon: HORIZON, lookahead: LOOKAHEAD }),
   };
 }

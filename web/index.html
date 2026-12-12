@@ -538,7 +538,7 @@
             <div id="fastest-goal-grid" class="prediction-filter-grid"></div>
             <div class="fastest-preset">
               <label class="checkbox-label"><input id="fastest-has-layout" type="checkbox" /><span>すでに目標の構成を持っている（リセット不要）</span></label>
-              <p class="fastest-preset-note">ゲーム内で既にこの5系統が出ている武器は、いまの位置から「同じ構成で再復元」だけで済みます。系統の並び順を指定してください。</p>
+              <p class="fastest-preset-note">現在の5枠を順番に入力してください。この並びで等級を洗う手順と、新しくリセットする手順を比較します。</p>
               <div id="fastest-layout-grid" class="prediction-filter-grid" hidden></div>
               <p id="fastest-preset-error" class="error" role="alert" hidden></p>
             </div>
@@ -551,11 +551,11 @@
           </section>
 
           <section class="fastest-settings" aria-labelledby="fastest-settings-title">
-            <div><h3 id="fastest-settings-title">探索范围</h3><p>当前计数器往后看多少次。范围越大越慢，但更可能找到更快的手顺。</p></div>
-            <p class="fastest-settings-note">範囲は自動です。目標が実機で成立する組み合わせであれば必ず見つかります。計算には少し時間がかかります。</p>
+            <div><h3 id="fastest-settings-title">探索范围</h3></div>
+            <p class="fastest-settings-note">現在のカウンターから探索範囲を自動で広げます。</p>
             <div class="fastest-mode">
               <label class="checkbox-label"><input id="fastest-exact-mode" type="checkbox" /><span>厳密モード（最適であることを証明する）</span></label>
-              <p class="fastest-mode-note">各カウンター位置を1本ずつ割り当てて全探索します。武器が少ないうちは最適解を証明できますが、多いと時間内に終わらず「未証明」になります。オフのときは高速な近似で、最適の保証はありません。</p>
+              <p class="fastest-mode-note">通常は約8秒で結果を表示します。厳密モードは最短手順を証明するまで探索を続けます。途中で中止しても、見つかった手順は残ります。</p>
             </div>
             <div class="comparison-actions">
               <button id="run-fastest" class="primary" type="button">最速手順を計算</button>
@@ -567,12 +567,12 @@
 
           <section class="fastest-result" aria-labelledby="fastest-result-title" hidden>
             <div class="section-heading compact-heading">
-              <div><p class="step">PLAN</p><h3 id="fastest-result-title">最速手順</h3></div>
+              <div><p class="step">PLAN</p><h3 id="fastest-result-title">操作手順</h3></div>
               <p id="fastest-total" class="status-pill">—</p>
             </div>
             <p id="fastest-proof" class="status-pill fastest-proof-badge" hidden></p>
             <ol id="fastest-steps" class="fastest-steps"></ol>
-            <p class="adoption-note">表示される「復元」「同じ構成で再復元」の回数は、いまの地点からの累計です。ゲーム内でその通りに進めてください。</p>
+            <p class="adoption-note">各行の武器で指定の操作を「差」の回数だけ繰り返してください。右端の数値は最後の操作後のカウンターです。</p>
           </section>
         </section>
       </div>

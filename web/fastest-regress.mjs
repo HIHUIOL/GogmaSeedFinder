@@ -21,7 +21,7 @@ const saveBaseline = process.argv.includes("--save-baseline");
 const quiet = process.argv.includes("--quiet");
 
 const mod = await import("./pkg/gogma_wasm_search.js");
-await mod.default(readFileSync(join(here, "pkg/gogma_wasm_search_bg.wasm")));
+await mod.default({ module_or_path: readFileSync(join(here, "pkg/gogma_wasm_search_bg.wasm")) });
 
 const SEEDS = [67723575, 12345678, 86315169];
 const GOALS = [
@@ -31,9 +31,11 @@ const GOALS = [
 ];
 const SIZES = [5, 10, 20, 50, 100];
 
-const baseline = (!saveBaseline && existsSync(baselinePath))
+const savedBaseline = (!saveBaseline && existsSync(baselinePath))
   ? JSON.parse(readFileSync(baselinePath, "utf8"))
   : null;
+
+const baseline = savedBaseline?.results ?? savedBaseline;
 
 const results = {};
 let total = 0;
@@ -65,7 +67,6 @@ for (const seed of SEEDS) {
       const t0 = Date.now();
       const solved = solveOptimal({
         targets, baseCounter: 92, ...api,
-        perLockCap: 32, totalCap: 4000,
         deadline: Date.now() + 12000,
       });
       const solveMs = Date.now() - t0;
@@ -118,13 +119,12 @@ for (const seed of SEEDS) {
 if (baseline) {
   for (const [key, now] of Object.entries(results)) {
     const was = baseline[key];
-    if (!was) continue;
-    if (now.totalAt !== was.totalAt) {
+    if (!was) { problems.push(`${key} 缺少基线`); continue; }
+    if (now.totalAt === null || now.totalAt > was.totalAt) {
       problems.push(`${key} 结果变化 ${was.totalAt} → ${now.totalAt}`);
     }
-    if (now.lowerBound !== was.lowerBound) {
-      problems.push(`${key} 下界变化 ${was.lowerBound} → ${now.lowerBound}`);
-    }
+    if (now.proven && now.lowerBound !== now.totalAt) problems.push(`${key} 最优解与下界不符`);
+    if (now.lowerBound > now.totalAt) problems.push(`${key} 下界超过可行解`);
     if (was.proven && !now.proven) problems.push(`${key} 证明状态退化（曾经 proven）`);
     if (now.truncated && !was.truncated) problems.push(`${key} 候选变为截断`);
     if (was.certOk && now.certOk === false) problems.push(`${key} 证书复核退化`);
