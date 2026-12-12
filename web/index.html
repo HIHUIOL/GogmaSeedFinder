@@ -55,6 +55,12 @@
           </article>
         </div>
         <p class="storage-note"><strong>メモ推奨</strong><span>基準seedと2つのカウンターはこのブラウザに自動保存されます。ブラウザのデータ削除や端末変更に備え、セーブ状態コードも別途控えてください。</span></p>
+        <div class="comparison-actions">
+          <button id="backup-export" class="secondary small-button" type="button">全データをエクスポート</button>
+          <button id="backup-import" class="secondary small-button" type="button">全データをインポート</button>
+          <input id="backup-file" type="file" accept=".json,application/json" hidden />
+        </div>
+        <p id="backup-error" class="error" role="alert" hidden></p>
         <details class="state-code-details artian-save-counter-details">
           <summary>通常アーティアの作成カウンター</summary>
           <p>武器種ごとに別のカウンターを使用します。同じ武器種の無属性・属性・状態異常では共通です。</p>

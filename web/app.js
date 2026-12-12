@@ -1,3 +1,4 @@
+import { LANGUAGE_STORAGE_KEY, SUPPORTED_LANGUAGES, getLocale as backupLocale } from "./i18n.js";
 import initWasm, {
   find_skill_counters,
   predict_gogma_keep_rolls,
@@ -948,7 +949,7 @@ function normalizeFastestSettings(raw) {
   };
 }
 
-function loadPersistedAppState() {
+function loadPersistedAppState(input) {
   const emptyState = {
     baseSeed: null,
     bonusCounter: null,
@@ -963,7 +964,7 @@ function loadPersistedAppState() {
     sources: {},
   };
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    const saved = input ?? JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
     const candidateState = saved?.saveState ?? {};
     const baseSeed = candidateState.baseSeed === null || candidateState.baseSeed === undefined
       ? Number.NaN
@@ -1068,7 +1069,8 @@ function loadPersistedAppState() {
       fastestTargets: normalizeFastestTargets(saved?.fastestTargets),
       fastestSettings: normalizeFastestSettings(saved?.fastestSettings),
     };
-  } catch {
+  } catch (error) {
+    if (input !== undefined) throw error;
     return {
       saveState: emptyState,
       targets: [],
@@ -1083,24 +1085,110 @@ function loadPersistedAppState() {
   }
 }
 
+function snapshotAppState() {
+  return {
+    saveState,
+    targets: comparisonTargets,
+    bonusPrediction,
+    artianBaseState,
+    detailTargets,
+    detailFilters: snapshotPredictionFilters(),
+    keepLayoutSort: keepLayoutSortSelect?.value ?? "manual",
+    fastestTargets: fastestTabState.getTargets(),
+    fastestSettings: persistedAppState.fastestSettings,
+  };
+}
+
+const backupFile = document.querySelector("#backup-file");
+const backupError = document.querySelector("#backup-error");
+
+function showBackupError(message) {
+  backupError.textContent = t(message);
+  backupError.hidden = false;
+}
+
+document.querySelector("#backup-export").addEventListener("click", () => {
+  backupError.hidden = true;
+  try {
+    const backup = {
+      format: "GogmaSeedFinder",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      language: backupLocale(),
+      state: loadPersistedAppState(snapshotAppState()),
+    };
+    const link = document.createElement("a");
+    const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
+    link.href = URL.createObjectURL(blob);
+    link.download = `GogmaSeedFinder-${backup.exportedAt.replace(/[:.]/g, "-")}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  } catch {
+    showBackupError("エクスポートに失敗しました。");
+  }
+});
+
+function validBackup(backup) {
+  if (backup?.format !== "GogmaSeedFinder" || backup.version !== 1
+      || !SUPPORTED_LANGUAGES.includes(backup.language)
+      || typeof backup.exportedAt !== "string" || !Number.isFinite(Date.parse(backup.exportedAt))
+      || !backup.state) return false;
+  const state = backup.state;
+  // Reject lossy normalization rather than dropping records on another device.
+  if (JSON.stringify(loadPersistedAppState(state)) !== JSON.stringify(state)
+      || state.detailFilters.length !== 5) return false;
+  for (const list of [state.targets, state.detailTargets, state.fastestTargets]) {
+    if (new Set(list.map(target => target.id)).size !== list.length) return false;
+    if (list.some(target => !WEAPON_TYPES.some(([id]) => id === target.weaponType)
+        || !ATTRIBUTES.some(([id]) => id === target.attributeForce))) return false;
+  }
+  return state.fastestTargets.every(target => {
+    const choices = gogmaBonusesForWeapon(target.weaponType, target.attributeForce);
+    return target.goalIds.every(id => choices.some(([value]) => value === id));
+  });
+}
+
+document.querySelector("#backup-import").addEventListener("click", () => backupFile.click());
+backupFile.addEventListener("change", async () => {
+  const file = backupFile.files[0];
+  backupFile.value = "";
+  if (!file) return;
+  backupError.hidden = true;
+  let backup;
+  try {
+    if (file.size > 16 * 1024 * 1024) throw new Error("Oversized backup");
+    backup = JSON.parse(await file.text());
+    if (!validBackup(backup)) throw new Error("Invalid backup");
+  } catch {
+    showBackupError("バックアップが無効か、対応していない形式です。");
+    return;
+  }
+  const date = new Date(backup.exportedAt).toLocaleString(backupLocale());
+  const message = t("この端末の保存データと言語設定を上書きし、再読み込みしますか？");
+  if (!window.confirm([date, message].join("\n\n"))) return;
+
+  try {
+    const previous = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, backup.language);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(backup.state));
+    } catch (error) {
+      if (previous === null) localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      else localStorage.setItem(LANGUAGE_STORAGE_KEY, previous);
+      throw error;
+    }
+  } catch {
+    showBackupError("保存できません。ブラウザの空き容量と設定を確認してください。");
+    return;
+  }
+  location.reload();
+});
+
 function persistAppState() {
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        saveState,
-        targets: comparisonTargets,
-        bonusPrediction,
-        artianBaseState,
-        // 詳細フィルターの登録武器と希望ボーナス条件
-        detailTargets,
-        detailFilters: snapshotPredictionFilters(),
-        keepLayoutSort: keepLayoutSortSelect?.value ?? "manual",
-        // 08 最速で極限まで：登録した武器と目標
-        fastestTargets: fastestTabState?.getTargets?.() ?? [],
-        fastestSettings: persistedAppState.fastestSettings,
-      }),
-    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotAppState()));
   } catch {
     // The app remains usable when storage is unavailable.
   }

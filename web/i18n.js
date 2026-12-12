@@ -1,4 +1,4 @@
-const LANGUAGE_STORAGE_KEY = "gogma-seed-finder-language-v1";
+export const LANGUAGE_STORAGE_KEY = "gogma-seed-finder-language-v1";
 
 export const SUPPORTED_LANGUAGES = ["ja", "en", "zh-Hant", "zh-Hans"];
 
@@ -90,6 +90,12 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "全データをエクスポート": ["Export all data", "匯出全部資料", "导出全部数据"],
+  "全データをインポート": ["Import all data", "匯入全部資料", "导入全部数据"],
+  "この端末の保存データと言語設定を上書きし、再読み込みしますか？": ["Replace saved data and language on this device and reload?", "覆蓋此裝置的已儲存資料和語言設定並重新載入嗎？", "要覆盖本设备上已保存的数据和语言设置并刷新页面吗？"],
+  "バックアップが無効か、対応していない形式です。": ["Invalid or unsupported backup file.", "備份檔案無效或版本不相容。", "备份文件无效或版本不兼容。"],
+  "保存できません。ブラウザの空き容量と設定を確認してください。": ["Cannot save. Check browser storage and permissions.", "無法儲存，請檢查瀏覽器空間和權限。", "无法保存，请检查浏览器存储空间和权限。"],
+  "エクスポートに失敗しました。": ["Export failed.", "匯出失敗。", "导出失败。"],
   "指定回数だけリセットしたら、この並びを保持してください。": ["After the indicated resets, keep this slot order.", "重置指定次數後，保留此排列。", "重置指定次数后，保留这个排列。"],
   "リセットで完成": ["Reset to finish", "重置並完成", "重置并完成"],
   "現在の5枠を順番に入力してください。この並びで等級を洗う手順と、新しくリセットする手順を比較します。": ["Enter the five current categories in slot order. The solver considers keeping this order and starting with a new reset.", "依序輸入目前五格。會同時考慮沿用此排列與重新洗詞條的方案。", "按顺序输入当前五格。会同时考虑沿用这个排列和重新洗词条的方案。"],
