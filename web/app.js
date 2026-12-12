@@ -487,6 +487,7 @@ const fastestTabState = setupFastestTab({
   categoryProfile,
   state: () => saveState,
   populateSelect,
+  makeTargetReorderable,
   initialTargets: persistedAppState.fastestTargets,
   persist: ({ targets }) => {
     if (targets) persistedAppState.fastestTargets = normalizeFastestTargets(targets);
@@ -3328,7 +3329,7 @@ function showComparisonTargetInsertionMarker(element, insertAfter) {
   element.classList.add(insertAfter ? "target-drop-after" : "target-drop-before");
 }
 
-function makeTargetReorderable(element, handle, target, visibleTargets, groupByCombination) {
+function makeTargetReorderable(element, handle, target, visibleTargets, groupByCombination = false, applyOrder = applyComparisonTargetOrder) {
   const targetName = comparisonTargetName(target);
   const reorderLabel = `${targetName}: ${t("ドラッグして並び替え")}`;
   element.classList.add("target-reorderable");
@@ -3347,7 +3348,7 @@ function makeTargetReorderable(element, handle, target, visibleTargets, groupByC
       (candidate) => comparisonTargetKey(candidate) === destinationId,
     );
     if (!destination) return;
-    applyComparisonTargetOrder(
+    applyOrder(
       visibleTargets,
       target,
       destination,
@@ -3357,12 +3358,13 @@ function makeTargetReorderable(element, handle, target, visibleTargets, groupByC
   };
 
   element.addEventListener("dragstart", (event) => {
-    if (event.target instanceof Element && event.target.closest(".comparison-target-remove")) {
+    if (event.target instanceof Element && event.target.closest("button")) {
       event.preventDefault();
       return;
     }
     draggedComparisonTarget = {
       id: comparisonTargetKey(target),
+      applyOrder,
       groupByCombination,
     };
     element.classList.add("target-dragging");
@@ -3372,7 +3374,7 @@ function makeTargetReorderable(element, handle, target, visibleTargets, groupByC
     }
   });
   element.addEventListener("dragover", (event) => {
-    if (!draggedComparisonTarget || draggedComparisonTarget.groupByCombination !== groupByCombination) return;
+    if (draggedComparisonTarget?.applyOrder !== applyOrder || draggedComparisonTarget.groupByCombination !== groupByCombination) return;
     event.preventDefault();
     const bounds = element.getBoundingClientRect();
     showComparisonTargetInsertionMarker(element, event.clientX >= bounds.left + bounds.width / 2);
@@ -3383,7 +3385,7 @@ function makeTargetReorderable(element, handle, target, visibleTargets, groupByC
     element.classList.remove("target-drop-before", "target-drop-after");
   });
   element.addEventListener("drop", (event) => {
-    if (!draggedComparisonTarget || draggedComparisonTarget.groupByCombination !== groupByCombination) return;
+    if (draggedComparisonTarget?.applyOrder !== applyOrder || draggedComparisonTarget.groupByCombination !== groupByCombination) return;
     event.preventDefault();
     const bounds = element.getBoundingClientRect();
     const insertAfter = event.clientX >= bounds.left + bounds.width / 2;
@@ -3391,7 +3393,7 @@ function makeTargetReorderable(element, handle, target, visibleTargets, groupByC
       (candidate) => comparisonTargetKey(candidate) === draggedComparisonTarget.id,
     );
     if (source) {
-      applyComparisonTargetOrder(
+      applyOrder(
         visibleTargets,
         source,
         target,
@@ -3455,7 +3457,7 @@ function makeTargetReorderable(element, handle, target, visibleTargets, groupByC
     const destination = visibleTargets[currentIndex + direction];
     if (!destination) return;
     event.preventDefault();
-    applyComparisonTargetOrder(
+    applyOrder(
       visibleTargets,
       target,
       destination,

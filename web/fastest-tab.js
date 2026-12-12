@@ -18,6 +18,7 @@ export function setupFastestTab(ctx) {
     compactName,
     state,
     populateSelect,
+    makeTargetReorderable,
     initialTargets,
     persist,
   } = ctx;
@@ -32,6 +33,7 @@ export function setupFastestTab(ctx) {
   const presetError = $("fastest-preset-error");
   const exactModeCheckbox = $("fastest-exact-mode");
   const addButton = $("add-fastest-target");
+  const cancelEditButton = $("cancel-fastest-edit");
   const clearButton = $("clear-fastest-targets");
   const targetList = $("fastest-target-list");
   const targetError = $("fastest-target-error");
@@ -160,7 +162,68 @@ export function setupFastestTab(ctx) {
     );
   }
 
+  let editingId = null;
+  let draft = null;
+
+  function fillForm(values) {
+    labelInput.value = values.label;
+    weaponSelect.value = String(values.weaponType);
+    attributeSelect.value = String(values.attributeForce);
+    goalValues = [...values.goalIds];
+    hasLayoutCheckbox.checked = values.hasLayout;
+    layoutValues = values.layout ? [...values.layout] : Array(5).fill(null);
+    hideTargetError();
+    renderGoalGrid();
+    renderLayoutGrid();
+  }
+
+  function editTarget(target) {
+    if (editingId === target.id) return;
+    draft ??= {
+      label: labelInput.value,
+      weaponType: weaponSelect.value,
+      attributeForce: attributeSelect.value,
+      goalIds: goalValues,
+      hasLayout: hasLayoutCheckbox.checked,
+      layout: layoutValues,
+    };
+    editingId = target.id;
+    fillForm(target);
+    renderTargets();
+    labelInput.focus();
+  }
+
+  function finishEdit() {
+    if (!draft) return;
+    fillForm(draft);
+    draft = null;
+    editingId = null;
+  }
+
+  function targetsChanged() {
+    stopSearch?.();
+    resultSection.hidden = true;
+    hideError();
+    renderTargets();
+    saveTargets();
+  }
+
+  function reorderTargets(list, source, destination, _group, after) {
+    const from = list.indexOf(source);
+    const to = list.indexOf(destination) + (after ? 1 : 0);
+    if (from === to || from + 1 === to) return;
+    const keyboard = targetList.contains(document.activeElement)
+      && document.activeElement.matches(".target-drag-handle");
+    const index = to > from ? to - 1 : to;
+    targets.splice(from, 1);
+    targets.splice(index, 0, source);
+    targetsChanged();
+    if (keyboard) targetList.children[index].querySelector(".target-drag-handle").focus();
+  }
+
   function renderTargets() {
+    cancelEditButton.hidden = editingId === null;
+    addButton.textContent = t(editingId === null ? "この組み合わせを登録" : "変更を保存");
     capacity.textContent = t(`${targets.length}件`);
     targetList.replaceChildren(
       ...targets.map((target, index) => {
@@ -180,22 +243,30 @@ export function setupFastestTab(ctx) {
           presetBadge.textContent = t("構成あり");
           presetBadge.title = t("すでにこの構成を持っているので、リセットは不要です。");
         }
+        const handle = document.createElement("span");
+        makeTargetReorderable(chip, handle, target, targets, false, reorderTargets);
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "fastest-edit";
+        edit.textContent = t("編集");
+        edit.title = `${t("編集")} #${index + 1} ${targetName(target)}`;
+        edit.setAttribute("aria-label", edit.title);
+        edit.disabled = target.id === editingId;
+        chip.classList.toggle("is-editing", edit.disabled);
+        edit.addEventListener("click", () => editTarget(target));
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "target-remove";
         remove.textContent = "×";
         remove.setAttribute("aria-label", `${targetName(target)} を削除`);
         remove.addEventListener("click", () => {
-          stopSearch?.();
-          resultSection.hidden = true;
+          if (editingId === target.id) finishEdit();
           targets = targets.filter((candidate) => candidate.id !== target.id);
-          renderTargets();
-          saveTargets();
-          renderStatus();
+          targetsChanged();
         });
-        chip.append(name, goal);
+        chip.append(handle, name, goal);
         if (presetBadge) chip.append(presetBadge);
-        chip.append(remove);
+        chip.append(edit, remove);
         return chip;
       }),
     );
@@ -308,7 +379,7 @@ export function setupFastestTab(ctx) {
     }
 
     const target = {
-      id: `fastest-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      id: editingId ?? `fastest-${Date.now()}-${Math.random().toString(16).slice(2)}`,
       weaponType: Number(weaponSelect.value),
       attributeForce: Number(attributeSelect.value),
       label: labelInput.value.trim().slice(0, 24),
@@ -316,15 +387,17 @@ export function setupFastestTab(ctx) {
       hasLayout,
       layout,
     };
-    stopSearch?.();
-    resultSection.hidden = true;
-    targets.push(target);
-    labelInput.value = "";
-    hasLayoutCheckbox.checked = false;
-    layoutValues = [null, null, null, null, null];
-    renderLayoutGrid();
-    renderTargets();
-    saveTargets();
+    if (editingId !== null) {
+      targets = targets.map((item) => item.id === editingId ? target : item);
+      finishEdit();
+    } else {
+      targets.push(target);
+      labelInput.value = "";
+      hasLayoutCheckbox.checked = false;
+      layoutValues = Array(5).fill(null);
+      renderLayoutGrid();
+    }
+    targetsChanged();
   }
 
   async function runSearch() {
@@ -518,13 +591,15 @@ export function setupFastestTab(ctx) {
     renderLayoutGrid();
   });
   addButton.addEventListener("click", addTarget);
+  cancelEditButton.addEventListener("click", () => {
+    finishEdit();
+    renderTargets();
+  });
   clearButton.addEventListener("click", () => {
-    stopSearch?.();
-    resultSection.hidden = true;
+    finishEdit();
     targets = [];
     hideTargetError();
-    renderTargets();
-    saveTargets();
+    targetsChanged();
   });
   runButton.addEventListener("click", () => void runSearch());
   cancelButton.addEventListener("click", () => {

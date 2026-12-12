@@ -3532,6 +3532,24 @@ button:disabled {
   font-weight: 800;
 }
 
+#fastest-target-list .comparison-target {
+  max-width: 100%;
+  flex-wrap: wrap;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+
+#fastest-target-list .is-editing {
+  border-color: var(--gold-bright);
+}
+
+.comparison-target .fastest-edit {
+  width: auto;
+  padding: 0 8px;
+  border-radius: 10px;
+  font: inherit;
+}
+
 .fastest-chip-goal {
   color: var(--muted);
   font-family: "Cascadia Mono", Consolas, monospace;
