@@ -688,15 +688,13 @@ export function setupFastestTab(ctx) {
 }
 
 export function buildPsc(steps) {
-  const commands = steps.map(({ position, count, mode, name }, index) => {
-    // Keep user labels inside a single quoted PRINT argument.
-    const label = name.replace(/["\r\n\\]/g, " ").replaceAll("#", "＃").replace(/^＃/, "#");
+  const commands = steps.map(({ position, count, mode }, index) => {
     return `$目标位置=${position}
 $次数=${count}
 $模式=${mode}
 CALL 前往位置
 CALL 复原强化
-PRINT "${index + 1} ${label} 位置${position} 完成"`;
+PRINT "${index + 1}"`;
   });
   return `$当前位置=1
 $计数器=0
@@ -733,21 +731,21 @@ FUNC 复原强化
     500
     FOR $次数
         UP
-        200
-        UP
-        200
-        L
-        200
-        DOWN
-        200
-        A
-        350
-        A
-        3650
-        DOWN
-        100
-        A
         300
+        UP
+        300
+        L
+        300
+        DOWN
+        300
+        A
+        400
+        A
+        4000
+        DOWN
+        300
+        A
+        400
         $计数器 += 1
         PRINT "已洗" $计数器 "次"
     NEXT
