@@ -25,6 +25,7 @@ export function setupFastestTab(ctx) {
 
   const $ = (id) => document.getElementById(id);
   const labelInput = $("fastest-label");
+  const boxPositionInput = $("fastest-box-position");
   const weaponSelect = $("fastest-weapon-type");
   const attributeSelect = $("fastest-attribute-force");
   const goalGrid = $("fastest-goal-grid");
@@ -154,6 +155,10 @@ export function setupFastestTab(ctx) {
     );
   }
 
+  function positionLabel(target) {
+    return target.boxPosition == null ? "" : " · " + t("アイテムBOXの位置") + " " + target.boxPosition;
+  }
+
   function targetName(target) {
     if (target.label) return target.label;
     return localizedTargetName(
@@ -167,6 +172,7 @@ export function setupFastestTab(ctx) {
 
   function fillForm(values) {
     labelInput.value = values.label;
+    boxPositionInput.value = values.boxPosition ?? "";
     weaponSelect.value = String(values.weaponType);
     attributeSelect.value = String(values.attributeForce);
     goalValues = [...values.goalIds];
@@ -181,6 +187,7 @@ export function setupFastestTab(ctx) {
     if (editingId === target.id) return;
     draft ??= {
       label: labelInput.value,
+      boxPosition: boxPositionInput.value,
       weaponType: weaponSelect.value,
       attributeForce: attributeSelect.value,
       goalIds: goalValues,
@@ -230,7 +237,7 @@ export function setupFastestTab(ctx) {
         const chip = document.createElement("span");
         chip.className = "comparison-target";
         const name = document.createElement("strong");
-        name.textContent = `#${index + 1} ${targetName(target)}`;
+        name.textContent = `#${index + 1} ${targetName(target)}` + positionLabel(target);
         const goal = document.createElement("small");
         goal.className = "fastest-chip-goal";
         goal.textContent = target.goalIds
@@ -333,6 +340,13 @@ export function setupFastestTab(ctx) {
 
   function addTarget() {
     hideTargetError();
+    const boxPosition = boxPositionInput.valueAsNumber;
+    if (!boxPositionInput.validity.valid || (boxPositionInput.value !== ""
+        && (!Number.isSafeInteger(boxPosition) || boxPosition < 1))) {
+      showTargetError("アイテムBOXの位置は1以上の整数で入力してください。");
+      boxPositionInput.focus();
+      return;
+    }
     const goalIds = goalValues.filter((value) => value !== null);
     if (goalIds.length !== 5) {
       showTargetError("目標の5枠をすべて選んでください。");
@@ -385,6 +399,7 @@ export function setupFastestTab(ctx) {
       label: labelInput.value.trim().slice(0, 24),
       goalIds,
       hasLayout,
+      ...(boxPositionInput.value === "" ? {} : { boxPosition }),
       layout,
     };
     if (editingId !== null) {
@@ -393,6 +408,7 @@ export function setupFastestTab(ctx) {
     } else {
       targets.push(target);
       labelInput.value = "";
+      boxPositionInput.value = "";
       hasLayoutCheckbox.checked = false;
       layoutValues = Array(5).fill(null);
       renderLayoutGrid();
@@ -473,7 +489,47 @@ export function setupFastestTab(ctx) {
   }
 
   // 全武器の動作を時刻順に並べて表示する。ゲーム内ではこの順に操作する。
+  const generate = $("fastest-psc");
+  const output = $("fastest-psc-output");
+  const source = $("fastest-psc-source");
+  const warning = $("fastest-psc-error");
+  let scriptSteps = [];
+  generate.addEventListener("click", () => {
+    const invalid = scriptSteps.filter(({ position }) => !Number.isSafeInteger(position)
+      || position < 1 || position > 0xffffffff);
+    if (invalid.length) {
+      warning.textContent = t("アイテムBOXの位置を確認してください。") + " "
+        + [...new Set(invalid.map(step => step.name))].join(" / ");
+      warning.hidden = false;
+      return;
+    }
+    source.value = buildPsc(scriptSteps);
+    output.hidden = false;
+  });
+  $("fastest-psc-copy").addEventListener("click", async () => {
+    source.select();
+    try {
+      await navigator.clipboard.writeText(source.value);
+    } catch {
+      if (!document.execCommand("copy")) {
+        warning.textContent = t("手動でコピーしてください。");
+        warning.hidden = false;
+      }
+    }
+  });
+  $("fastest-psc-download").addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([source.value], { type: "text/plain;charset=utf-8" }));
+    link.download = "Gogma-PSC.txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+
   function renderPlan(solved, baseCounter) {
+    scriptSteps = [];
+    source.value = "";
+    output.hidden = warning.hidden = true;
+    generate.disabled = !solved.plan.length;
     resultSection.hidden = false;
     totalPill.textContent = t(`合計 ${solved.totalAt - baseCounter} 回`);
     totalPill.className = "status-pill complete";
@@ -494,6 +550,12 @@ export function setupFastestTab(ctx) {
     const nodes = solved.plan.map((step, index) => {
       const from = previousAt;
       const to = step.at + 1;
+      scriptSteps.push({
+        position: targets[step.weaponIndex].boxPosition,
+        name: `#${step.weaponIndex + 1} ${targetName(step.target)}`,
+        count: to - from,
+        mode: step.kind === "keep" ? 1 : 2,
+      });
       previousAt = to;
       const li = document.createElement("li");
       li.className = `fastest-step fastest-step-${step.kind === "keep" ? "keep" : "lock"}`;
@@ -507,7 +569,7 @@ export function setupFastestTab(ctx) {
 
       const name = document.createElement("strong");
       name.className = "fastest-step-name";
-      name.textContent = `#${step.weaponIndex + 1} ${targetName(step.target)}`;
+      name.textContent = `#${step.weaponIndex + 1} ${targetName(step.target)}` + positionLabel(targets[step.weaponIndex]);
 
       const kind = document.createElement("em");
       kind.className = "fastest-step-kind";
@@ -596,6 +658,8 @@ export function setupFastestTab(ctx) {
     renderTargets();
   });
   clearButton.addEventListener("click", () => {
+    const message = t("登録した組み合わせをすべて削除しますか？この操作は元に戻せません。");
+    if (!window.confirm(message + "\n" + t(`${targets.length}件`))) return;
     finishEdit();
     targets = [];
     hideTargetError();
@@ -607,16 +671,89 @@ export function setupFastestTab(ctx) {
     cancelButton.hidden = true;
   });
 
-  labelInput.addEventListener("keydown", (event) => {
+  function submitOnEnter(event) {
     if (event.key === "Enter") {
       event.preventDefault();
       addTarget();
     }
-  });
+  }
+  labelInput.addEventListener("keydown", submitOnEnter);
+  boxPositionInput.addEventListener("keydown", submitOnEnter);
 
   return {
     renderTargets,
     renderStatus,
     getTargets: () => targets.slice(),
   };
+}
+
+export function buildPsc(steps) {
+  const commands = steps.map(({ position, count, mode, name }, index) => {
+    // Keep user labels inside a single quoted PRINT argument.
+    const label = name.replace(/["\r\n\\]/g, " ").replaceAll("#", "＃").replace(/^＃/, "#");
+    return `$目标位置=${position}
+$次数=${count}
+$模式=${mode}
+CALL 前往位置
+CALL 复原强化
+PRINT "${index + 1} ${label} 位置${position} 完成"`;
+  });
+  return `$当前位置=1
+$计数器=0
+
+${commands.join("\n\n")}
+PRINT "已全部完成"
+
+FUNC 前往位置
+    IF $目标位置>$当前位置
+        $步数=$目标位置-$当前位置
+        FOR $步数
+            DOWN
+            500
+        NEXT
+    ELIF $目标位置<$当前位置
+        $步数=$当前位置-$目标位置
+        FOR $步数
+            UP
+            500
+        NEXT
+    ENDIF
+    $当前位置=$目标位置
+    PRINT "已到达目标位置" $目标位置
+ENDFUNC
+
+FUNC 复原强化
+    A
+    500
+    IF $模式==2
+        DOWN
+        500
+    ENDIF
+    A
+    500
+    FOR $次数
+        UP
+        200
+        UP
+        200
+        L
+        200
+        DOWN
+        200
+        A
+        350
+        A
+        3650
+        DOWN
+        100
+        A
+        300
+        $计数器 += 1
+        PRINT "已洗" $计数器 "次"
+    NEXT
+    $计数器 = 0
+    B
+    1000
+ENDFUNC
+`;
 }

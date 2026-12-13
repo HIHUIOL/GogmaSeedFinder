@@ -90,6 +90,11 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "PSCソースを生成": ["Generate PSC source", "生成單片機原始碼", "生成单片机源码"],
+  "PSCをコピー": ["Copy PSC", "複製原始碼", "复制源码"],
+  "TXTをダウンロード": ["Download TXT", "下載 TXT", "下载 TXT"],
+  "アイテムBOXの位置を確認してください。": ["Check item box positions:", "請補填或修正道具箱位置：", "请补填或修正道具箱位置："],
+  "手動でコピーしてください。": ["Please copy manually.", "請手動複製。", "请手动复制。"],
   "全データをエクスポート": ["Export all data", "匯出全部資料", "导出全部数据"],
   "全データをインポート": ["Import all data", "匯入全部資料", "导入全部数据"],
   "この端末の保存データと言語設定を上書きし、再読み込みしますか？": ["Replace saved data and language on this device and reload?", "覆蓋此裝置的已儲存資料和語言設定並重新載入嗎？", "要覆盖本设备上已保存的数据和语言设置并刷新页面吗？"],
@@ -120,6 +125,10 @@ const UI_TEXT = {
   "系統の並びを5枠すべて選んでください。": ["Select all five categories.", "請選滿 5 格的系統排列。", "请选满 5 格的系统排列。"],
   "系統の並びが目標の構成と一致しません。": ["The slot order does not match the goal composition.", "系統排列與目標構成不一致。", "系统排列与目标构成不一致。"],
   "構成あり": ["Has layout", "已有構成", "已有构成"],
+  "登録した組み合わせをすべて削除しますか？この操作は元に戻せません。": ["Delete all registered combinations in Fastest to Max? This cannot be undone.", "確定要刪除「最快到極限」中所有已登錄的組合嗎？此操作無法復原。", "确定要删除「最快到极限」中所有已登录的组合吗？此操作无法撤销。"],
+  "アイテムBOXの位置（任意）": ["Item box position (optional)", "道具箱位置（選填）", "道具箱位置（选填）"],
+  "アイテムBOXの位置": ["Item box position", "道具箱位置", "道具箱位置"],
+  "アイテムBOXの位置は1以上の整数で入力してください。": ["Enter a whole number starting at 1 for the item box position.", "道具箱位置請填寫從 1 開始的整數。", "道具箱位置请填写从 1 开始的整数。"],
   "編集": ["Edit", "編輯", "编辑"],
   "変更を保存": ["Save changes", "儲存變更", "保存修改"],
   "編集をキャンセル": ["Cancel edit", "取消編輯", "取消编辑"],

@@ -925,6 +925,9 @@ function normalizeFastestTargets(raw) {
         : [],
       // すでに目標の構成を持っている weapon は、その系統の並びも保存する。
       hasLayout: entry.hasLayout === true,
+      ...(Number.isSafeInteger(entry.boxPosition) && entry.boxPosition > 0
+        ? { boxPosition: entry.boxPosition }
+        : {}),
       layout: Array.isArray(entry.layout) && entry.layout.length === 5
         ? entry.layout.map((value) => (Number.isSafeInteger(value) && value >= 0 && value <= 3 ? value : null))
         : null,
