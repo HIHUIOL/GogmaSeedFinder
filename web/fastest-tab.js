@@ -757,7 +757,7 @@ FUNC ${action}
         A
         400
         A
-        4000
+        ${skills ? 3500 : 4000}
         DOWN
         300
         A
