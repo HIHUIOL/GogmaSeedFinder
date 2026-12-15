@@ -231,7 +231,7 @@ h1 {
   top: 0;
   z-index: 8;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 6px;
   margin: 18px 0;
   padding: 7px;
@@ -3532,6 +3532,9 @@ button:disabled {
   font-weight: 800;
 }
 
+#sp-result { margin-top: 18px; }
+
+#sp-list .comparison-target,
 #fastest-target-list .comparison-target {
   max-width: 100%;
   flex-wrap: wrap;
@@ -3539,6 +3542,7 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+#sp-list .is-editing,
 #fastest-target-list .is-editing {
   border-color: var(--gold-bright);
 }

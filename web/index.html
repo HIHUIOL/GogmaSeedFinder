@@ -116,6 +116,7 @@
         <button type="button" class="tab-button" data-tab="artian-search" aria-selected="false"><span>06</span>通常アーティアカウンター特定</button>
         <button type="button" class="tab-button" data-tab="artian-future" aria-selected="false"><span>07</span>通常アーティア未来予測</button>
         <button type="button" class="tab-button" data-tab="fastest" aria-selected="false"><span>08</span>最速で極限まで</button>
+        <button type="button" class="tab-button" data-tab="skill-plan" aria-selected="false"><span>09</span>スキル最速手順</button>
       </nav>
 
       <div class="tab-view active" data-tab-view="guide">
@@ -579,6 +580,7 @@
               <p id="fastest-total" class="status-pill">—</p>
             </div>
             <p id="fastest-proof" class="status-pill fastest-proof-badge" hidden></p>
+            <div id="fastest-psc-panel">
             <div class="comparison-actions">
               <button type="button" class="secondary small-button" id="fastest-psc">PSCソースを生成</button>
             </div>
@@ -590,8 +592,43 @@
                 <button type="button" class="secondary small-button" id="fastest-psc-download">TXTをダウンロード</button>
               </div>
             </div>
+            </div>
             <ol id="fastest-steps" class="fastest-steps"></ol>
             <p class="adoption-note">各行の武器で指定の操作を「差」の回数だけ繰り返してください。右端の数値は最後の操作後のカウンターです。</p>
+          </section>
+        </section>
+      </div>
+      <div class="tab-view" data-tab-view="skill-plan" hidden>
+        <section class="panel" aria-labelledby="sp-title">
+          <div class="section-heading">
+            <div><p class="step">SKILL PLANNER</p><h2 id="sp-title">スキル最速手順</h2></div>
+            <p class="status-pill" id="sp-count"></p>
+          </div>
+          <p class="prediction-intro">シリーズかグループを選びます。両方指定すると同時に一致する結果だけが対象です。1回の抽選は1本にのみ使えます。</p>
+          <form id="sp-form">
+            <div class="field-grid">
+              <label><span>表示名（任意）</span><input name="label" maxlength="24" /></label>
+              <label><span>武器種</span><select name="weaponType"></select></label>
+              <label><span>属性</span><select name="attributeForce"></select></label>
+              <label><span>アイテムBOXの位置（任意）</span><input name="boxPosition" type="number" min="1" max="4294967295" inputmode="numeric" /></label>
+              <label><span>シリーズスキル</span><select name="seriesIndex"></select></label>
+              <label><span>グループスキル</span><select name="groupIndex"></select></label>
+            </div>
+            <div class="comparison-actions">
+              <button class="secondary small-button" id="sp-add" type="submit">この組み合わせを登録</button>
+              <button class="text-button" id="sp-cancel" type="button" hidden>編集をキャンセル</button>
+              <button class="text-button" id="sp-clear" type="button">登録をすべて削除</button>
+            </div>
+          </form>
+          <p id="sp-error" role="alert" class="error" hidden></p>
+          <div class="comparison-target-list" id="sp-list" aria-live="polite"></div>
+          <div class="fastest-settings">
+            <p class="fastest-settings-note">現在のスキルカウンターから最大10,000回先まで調べます。各武器で「差」の回数だけ連続してスキルを再付与してください。</p>
+            <div class="comparison-actions"><button class="primary" id="sp-run" type="button">最速手順を計算</button><span id="sp-status" role="status"></span></div>
+          </div>
+          <section id="sp-result" hidden>
+            <div class="section-heading"><div><p class="step">PLAN</p><h3>操作手順</h3></div><p class="status-pill complete" id="sp-total"></p></div>
+            <ol class="fastest-steps" id="sp-steps"></ol>
           </section>
         </section>
       </div>

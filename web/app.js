@@ -14,6 +14,7 @@ import {
 } from "./artian-base-rng.js";
 import { localizedTargetName, t } from "./i18n.js";
 import { setupFastestTab } from "./fastest-tab.js";
+import { setupSkillPlan, normalizeSkillTargets } from "./skill-plan.js";
 import { categoryOf, categoryProfile } from "./fastest-max.js";
 
 const WEAPON_TYPES = [
@@ -455,6 +456,7 @@ const tablePagers = {
   },
 };
 
+let skillPlan;
 wireTablePagers();
 closeSaveFeedbackButton.addEventListener("click", hideSaveFeedback);
 
@@ -494,6 +496,18 @@ const fastestTabState = setupFastestTab({
     if (targets) persistedAppState.fastestTargets = normalizeFastestTargets(targets);
     persistAppState();
   },
+});
+
+skillPlan = setupSkillPlan({
+  t, populateSelect, makeTargetReorderable, createTargetId, comparisonTargetName,
+  weapons: WEAPON_TYPES, attributes: ATTRIBUTES,
+  series: prioritizedSkillOptions(SERIES_SKILLS, PRIORITY_SERIES_SKILL_INDICES),
+  groups: prioritizedSkillOptions(GROUP_SKILLS, PRIORITY_GROUP_SKILL_INDICES),
+  initial: persistedAppState.skillPlanTargets ?? [], persist: persistAppState,
+  state: () => saveState, ensurePredictionWasm, yieldToMainThread,
+  predict: (seed, target, counter, count) => predict_skill_rolls(
+    seed, target.weaponType, target.attributeForce, counter, SKILL_COUNTER_GATE, count,
+  ),
 });
 
 document.querySelector("#load-sample").addEventListener("click", () => {
@@ -1071,6 +1085,9 @@ function loadPersistedAppState(input) {
         : "manual",
       fastestTargets: normalizeFastestTargets(saved?.fastestTargets),
       fastestSettings: normalizeFastestSettings(saved?.fastestSettings),
+      ...(saved?.skillPlanTargets === undefined ? {} : {
+        skillPlanTargets: normalizeSkillTargets(saved.skillPlanTargets, SERIES_SKILLS.length, GROUP_SKILLS.length),
+      }),
     };
   } catch (error) {
     if (input !== undefined) throw error;
@@ -1099,6 +1116,7 @@ function snapshotAppState() {
     keepLayoutSort: keepLayoutSortSelect?.value ?? "manual",
     fastestTargets: fastestTabState.getTargets(),
     fastestSettings: persistedAppState.fastestSettings,
+    skillPlanTargets: skillPlan.getTargets(),
   };
 }
 
@@ -1142,7 +1160,7 @@ function validBackup(backup) {
   // Reject lossy normalization rather than dropping records on another device.
   if (JSON.stringify(loadPersistedAppState(state)) !== JSON.stringify(state)
       || state.detailFilters.length !== 5) return false;
-  for (const list of [state.targets, state.detailTargets, state.fastestTargets]) {
+  for (const list of [state.targets, state.detailTargets, state.fastestTargets, state.skillPlanTargets ?? []]) {
     if (new Set(list.map(target => target.id)).size !== list.length) return false;
     if (list.some(target => !WEAPON_TYPES.some(([id]) => id === target.weaponType)
         || !ATTRIBUTES.some(([id]) => id === target.attributeForce))) return false;
@@ -1246,6 +1264,7 @@ function stateSourceText(source, fallback) {
 }
 
 function renderSaveState() {
+  skillPlan?.invalidate();
   const knownCount = [saveState.baseSeed, saveState.bonusCounter, saveState.skillCounter]
     .filter((value) => value !== null).length;
   stateBaseSeed.textContent = saveState.baseSeed === null

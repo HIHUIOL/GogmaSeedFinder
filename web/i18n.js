@@ -90,6 +90,13 @@ const OFFICIAL_TERMS = {
 };
 
 const UI_TEXT = {
+  "スキル最速手順": ["Fastest Skill Plan", "技能最快步驟", "技能最快步骤"],
+  "シリーズかグループを選びます。両方指定すると同時に一致する結果だけが対象です。1回の抽選は1本にのみ使えます。": ["Choose a series skill, a group skill, or both. When both are set they must match together. Each roll can finish only one weapon.", "可指定系列技能、群組技能或兩者。兩者都選時必須同時命中。每次抽選只能完成一把武器。", "可指定系列技能、群组技能或两者。两者都选时必须同时命中。每次抽选只能完成一把武器。"],
+  "現在のスキルカウンターから最大10,000回先まで調べます。各武器で「差」の回数だけ連続してスキルを再付与してください。": ["Searches up to 10,000 rolls from the current skill counter. Use Reset Skills on each weapon Δ times in a row.", "從目前技能計數器往後搜尋最多 10,000 次。請按步驟對每把武器連續重新附加技能，次數看「差」。", "从当前技能计数器往后搜索最多 10,000 次。请按步骤对每把武器连续重新附加技能，次数看「差」。"],
+  "スキルを1つ以上選んでください。": ["Select at least one skill.", "請至少選擇一個技能。", "请至少选择一个技能。"],
+  "スキル目標をすべて削除しますか？": ["Delete all skill targets?", "確定刪除全部技能目標嗎？", "确定删除全部技能目标吗？"],
+  "範囲内で全目標を達成できません。未割当：": ["Not all targets fit in range. Unassigned:", "搜尋範圍內無法完成全部目標。未分配：", "搜索范围内无法完成全部目标。未分配："],
+  "削除": ["Delete", "刪除", "删除"],
   "PSCソースを生成": ["Generate PSC source", "生成單片機原始碼", "生成单片机源码"],
   "PSCをコピー": ["Copy PSC", "複製原始碼", "复制源码"],
   "TXTをダウンロード": ["Download TXT", "下載 TXT", "下载 TXT"],

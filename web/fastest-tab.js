@@ -488,48 +488,10 @@ export function setupFastestTab(ctx) {
     }
   }
 
-  // 全武器の動作を時刻順に並べて表示する。ゲーム内ではこの順に操作する。
-  const generate = $("fastest-psc");
-  const output = $("fastest-psc-output");
-  const source = $("fastest-psc-source");
-  const warning = $("fastest-psc-error");
-  let scriptSteps = [];
-  generate.addEventListener("click", () => {
-    const invalid = scriptSteps.filter(({ position }) => !Number.isSafeInteger(position)
-      || position < 1 || position > 0xffffffff);
-    if (invalid.length) {
-      warning.textContent = t("アイテムBOXの位置を確認してください。") + " "
-        + [...new Set(invalid.map(step => step.name))].join(" / ");
-      warning.hidden = false;
-      return;
-    }
-    source.value = buildPsc(scriptSteps);
-    output.hidden = false;
-  });
-  $("fastest-psc-copy").addEventListener("click", async () => {
-    source.select();
-    try {
-      await navigator.clipboard.writeText(source.value);
-    } catch {
-      if (!document.execCommand("copy")) {
-        warning.textContent = t("手動でコピーしてください。");
-        warning.hidden = false;
-      }
-    }
-  });
-  $("fastest-psc-download").addEventListener("click", () => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([source.value], { type: "text/plain;charset=utf-8" }));
-    link.download = "Gogma-PSC.txt";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  });
+  const setPscSteps = setupPsc(t);
 
   function renderPlan(solved, baseCounter) {
-    scriptSteps = [];
-    source.value = "";
-    output.hidden = warning.hidden = true;
-    generate.disabled = !solved.plan.length;
+    const scriptSteps = [];
     resultSection.hidden = false;
     totalPill.textContent = t(`合計 ${solved.totalAt - baseCounter} 回`);
     totalPill.className = "status-pill complete";
@@ -629,6 +591,7 @@ export function setupFastestTab(ctx) {
       return li;
     });
 
+    setPscSteps(scriptSteps);
     stepsList.replaceChildren(...nodes);
   }
 
@@ -687,13 +650,66 @@ export function setupFastestTab(ctx) {
   };
 }
 
-export function buildPsc(steps) {
+export function setupPsc(t, skillList = null) {
+  const skills = Boolean(skillList);
+  const panel = document.getElementById("fastest-psc-panel");
+  if (skills) {
+    const copy = panel.cloneNode(true);
+    copy.id = "sp-psc-panel";
+    copy.querySelectorAll("[id]").forEach(el => { el.id = el.id.replace("fastest-", "sp-"); });
+    skillList.before(copy);
+  }
+  const $ = suffix => document.getElementById((skills ? "sp-psc" : "fastest-psc") + suffix);
+  const generate = $("");
+  const output = $("-output");
+  const source = $("-source");
+  const warning = $("-error");
+  let scriptSteps = [];
+  generate.addEventListener("click", () => {
+    const invalid = scriptSteps.filter(({ position }) => !Number.isSafeInteger(position)
+      || position < 1 || position > 0xffffffff);
+    if (invalid.length) {
+      warning.textContent = t("アイテムBOXの位置を確認してください。") + " "
+        + [...new Set(invalid.map(step => step.name))].join(" / ");
+      warning.hidden = false;
+      return;
+    }
+    source.value = buildPsc(scriptSteps, skills);
+    output.hidden = false;
+  });
+  $("-copy").addEventListener("click", async () => {
+    source.select();
+    try {
+      await navigator.clipboard.writeText(source.value);
+    } catch {
+      if (!document.execCommand("copy")) {
+        warning.textContent = t("手動でコピーしてください。");
+        warning.hidden = false;
+      }
+    }
+  });
+  $("-download").addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([source.value], { type: "text/plain;charset=utf-8" }));
+    link.download = skills ? "Gogma-Skills-PSC.txt" : "Gogma-PSC.txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+  return steps => {
+    scriptSteps = steps;
+    source.value = "";
+    output.hidden = warning.hidden = true;
+    generate.disabled = !steps.length;
+  };
+}
+
+export function buildPsc(steps, skills = false) {
+  const action = skills ? "附加技能" : "复原强化";
   const commands = steps.map(({ position, count, mode }, index) => {
     return `$目标位置=${position}
-$次数=${count}
-$模式=${mode}
+$次数=${count}${skills ? "" : `\n$模式=${mode}`}
 CALL 前往位置
-CALL 复原强化
+CALL ${action}
 PRINT "${index + 1}"`;
   });
   return `$当前位置=1
@@ -720,15 +736,15 @@ FUNC 前往位置
     PRINT "已到达目标位置" $目标位置
 ENDFUNC
 
-FUNC 复原强化
+FUNC ${action}
     A
-    500
+    500${skills ? "" : `
     IF $模式==2
         DOWN
         500
     ENDIF
     A
-    500
+    500`}
     FOR $次数
         UP
         300
